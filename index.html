@@ -28,13 +28,7 @@
     #reason { color: #ffd166; font-size: 18px; font-weight: 700; margin: 8px 0 18px; }
     #finalScore { font-size: 20px; font-weight: 600; opacity: 0.9; }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://jsdelivr.net"
-      }
-    }
-  </script>
+  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 <div id="ui">
@@ -49,9 +43,7 @@
   <div id="finalScore">Tap anywhere to drop in again</div>
 </div>
 
-<script type="module">
-import * as THREE from 'three';
-
+<script>
 // 1. Scene, Camera & Renderer Setup
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ac5eb);
