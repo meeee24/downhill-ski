@@ -3,787 +3,593 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Alpine Freeride 2D</title>
+  <title>Alpine 3D Freeride</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
-    body { background: #1a2639; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    canvas { display: block; width: 100vw; height: 100vh; }
+    body { overflow: hidden; background: #8bb8e8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #ui {
+      position: fixed; top: 20px; left: 22px; color: #0f172a; pointer-events: none; z-index: 10;
+      text-shadow: 0 1px 4px rgba(255,255,255,0.8);
+    }
+    #score { font-size: 30px; font-weight: 800; line-height: 1.1; }
+    #best { font-size: 14px; font-weight: 700; opacity: 0.75; margin-top: 2px; }
+    #combo { font-size: 20px; font-weight: 800; color: #e63946; margin-top: 6px; }
+    #hint {
+      position: fixed; bottom: 24px; width: 100%; text-align: center; color: rgba(15,23,42,0.75);
+      font-weight: 700; font-size: 14px; pointer-events: none; z-index: 10;
+      text-shadow: 0 1px 3px rgba(255,255,255,0.9);
+    }
+    #gameover {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: none;
+      flex-direction: column; justify-content: center; align-items: center; color: #fff; z-index: 20;
+      backdrop-filter: blur(4px);
+    }
+    #gameover h1 { font-size: 44px; font-weight: 900; letter-spacing: 1px; }
+    #reason { color: #ffd166; font-size: 18px; font-weight: 700; margin: 8px 0 18px; }
+    #finalScore { font-size: 20px; font-weight: 600; opacity: 0.9; }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://jsdelivr.net"
+      }
+    }
+  </script>
 </head>
 <body>
-<canvas id="game"></canvas>
-<script>
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+<div id="ui">
+  <div id="score">0</div>
+  <div id="best">BEST 0</div>
+  <div id="combo"></div>
+</div>
+<div id="hint">DRAG / HOLD LEFT & RIGHT TO CARVE • TAP TOP HALF TO JUMP & FLIP</div>
+<div id="gameover">
+  <h1>WIPEOUT</h1>
+  <div id="reason">HIT A TREE</div>
+  <div id="finalScore">Tap anywhere to drop in again</div>
+</div>
 
-let W, H;
-function resize() {
-  W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight;
+<script type="module">
+import * as THREE from 'three';
+
+// 1. Scene, Camera & Renderer Setup
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ac5eb);
+scene.fog = new THREE.FogExp2(0xb8d8f5, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 220);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// 2. Golden-Hour Alpine Lighting
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x7ba4cc, 0.85);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfff4d6, 1.15);
+dirLight.position.set(35, 65, 25);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 160;
+const d = 45;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+scene.add(dirLight.target);
+
+// 3. Terrain Math (Slopes down along -Z)
+const SLOPE_ANGLE = 0.34;
+function getGroundY(x, z) {
+  const base = z * Math.tan(SLOPE_ANGLE);
+  const wave1 = Math.sin(x * 0.07) * Math.cos(z * 0.04) * 1.6;
+  const wave2 = Math.sin(x * 0.16 + z * 0.09) * 0.55;
+  return base + wave1 + wave2;
 }
-window.addEventListener('resize', resize);
-resize();
 
-// Game State
-let skier, particles, features, trees, snowflakes, keys, score, combo, comboTimer, highScore, gameOver, wipeoutReason;
-highScore = Number(localStorage.getItem('alpineHighScore')) || 0;
+// Dynamic Snow Ground Mesh
+const groundGeo = new THREE.PlaneGeometry(160, 220, 48, 64);
+groundGeo.rotateX(-Math.PI / 2);
+const groundMat = new THREE.MeshStandardMaterial({
+  color: 0xf7fbff,
+  roughness: 0.72,
+  metalness: 0.05
+});
+const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+groundMesh.receiveShadow = true;
+scene.add(groundMesh);
+
+function updateGroundMesh(centerZ) {
+  const snapZ = Math.floor(centerZ / 5) * 5;
+  groundMesh.position.z = snapZ - 40;
+  const pos = groundGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const wx = pos.getX(i);
+    const wz = pos.getZ(i) + groundMesh.position.z;
+    pos.setY(i, getGroundY(wx, wz));
+  }
+  pos.needsUpdate = true;
+  groundGeo.computeVertexNormals();
+}
+
+// 4. Articulated 3D Skier
+const skierGroup = new THREE.Group();
+const bodyPivot = new THREE.Group();
+skierGroup.add(bodyPivot);
+
+// Skis
+const skiMat = new THREE.MeshStandardMaterial({ color: 0x1d3557, roughness: 0.3 });
+const skiStripeMat = new THREE.MeshStandardMaterial({ color: 0xff595e, roughness: 0.3 });
+[-0.24, 0.24].forEach(offsetX => {
+  const ski = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 2.3), skiMat);
+  ski.position.set(offsetX, 0.03, 0);
+  ski.castShadow = true;
+  bodyPivot.add(ski);
+
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 1.4), skiStripeMat);
+  stripe.position.set(offsetX, 0.05, -0.2);
+  bodyPivot.add(stripe);
+});
+
+// Legs
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+[-0.22, 0.22].forEach(offsetX => {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.85, 8), pantsMat);
+  leg.position.set(offsetX, 0.48, 0.05);
+  leg.rotation.x = -0.18;
+  leg.castShadow = true;
+  bodyPivot.add(leg);
+});
+
+// Jacket Torso
+const jacketMat = new THREE.MeshStandardMaterial({ color: 0xff6b35, roughness: 0.6 });
+const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.36), jacketMat);
+torso.position.set(0, 1.15, -0.05);
+torso.rotation.x = -0.22;
+torso.castShadow = true;
+bodyPivot.add(torso);
+
+// Backpack
+const pack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.22), new THREE.MeshStandardMaterial({ color: 0x2b2d42 }));
+pack.position.set(0, 1.18, 0.22);
+pack.rotation.x = -0.22;
+bodyPivot.add(pack);
+
+// Arms & Ski Poles
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 });
+[-0.42, 0.42].forEach(offsetX => {
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.65, 8), jacketMat);
+  arm.position.set(offsetX, 1.12, -0.22);
+  arm.rotation.x = -0.7;
+  arm.castShadow = true;
+  bodyPivot.add(arm);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.35, 6), poleMat);
+  pole.position.set(offsetX * 1.1, 0.72, 0.25);
+  pole.rotation.x = 0.65;
+  bodyPivot.add(pole);
+});
+
+// Helmet & Reflective Goggles
+const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 14), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25 }));
+helmet.position.set(0, 1.68, -0.14);
+helmet.castShadow = true;
+bodyPivot.add(helmet);
+
+const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.8 }));
+goggles.position.set(0, 1.68, -0.34);
+bodyPivot.add(goggles);
+
+scene.add(skierGroup);
+
+// 5. Pine Trees, Rocks, Kickers & Snow Particles
+const obstacles = [];
+const particles = [];
+const tracks = [];
+
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.35, 1.8, 7);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
+const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1e463a, roughness: 0.85 });
+const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+
+function createPineTree(x, z, scale) {
+  const group = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 0.9;
+  trunk.castShadow = true;
+  group.add(trunk);
+
+  const tiers = [
+    { y: 2.3, r: 2.1, h: 2.6 },
+    { y: 3.9, r: 1.6, h: 2.4 },
+    { y: 5.3, r: 1.05, h: 2.0 }
+  ];
+  tiers.forEach(t => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 8), foliageMat);
+    cone.position.y = t.y;
+    cone.castShadow = true;
+    cone.receiveShadow = true;
+    group.add(cone);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.72, t.h * 0.55, 8), snowCapMat);
+    cap.position.y = t.y + t.h * 0.24;
+    group.add(cap);
+  });
+
+  group.scale.setScalar(scale);
+  group.position.set(x, getGroundY(x, z) - 0.2, z);
+  scene.add(group);
+  obstacles.push({ type: 'tree', mesh: group, x, z, radius: 1.15 * scale });
+}
+
+const rockGeo = new THREE.DodecahedronGeometry(1.5, 0);
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x52606d, roughness: 0.9, flatShading: true });
+function createBoulder(x, z, scale) {
+  const rock = new THREE.Mesh(rockGeo, rockMat);
+  rock.scale.set(scale * 1.2, scale * 0.85, scale);
+  rock.rotation.set(Math.random(), Math.random(), Math.random());
+  rock.position.set(x, getGroundY(x, z) + scale * 0.35, z);
+  rock.castShadow = true;
+  rock.receiveShadow = true;
+  scene.add(rock);
+  obstacles.push({ type: 'rock', mesh: rock, x, z, radius: 1.35 * scale });
+}
+
+// 3D Snow Jump Kicker Ramp
+const rampShape = new THREE.Shape();
+rampShape.moveTo(0, 0);
+rampShape.lineTo(6.5, 0);
+rampShape.lineTo(6.5, 1.9);
+rampShape.quadraticCurveTo(3.0, 0.3, 0, 0);
+const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 4.2, bevelEnabled: true, bevelSize: 0.15, bevelThickness: 0.15 });
+rampGeo.rotateY(Math.PI / 2);
+rampGeo.translate(-2.1, 0, 3.25);
+
+function createJumpKicker(x, z) {
+  const ramp = new THREE.Mesh(rampGeo, snowCapMat);
+  ramp.position.set(x, getGroundY(x, z) - 0.15, z);
+  ramp.rotation.x = SLOPE_ANGLE;
+  ramp.castShadow = true;
+  ramp.receiveShadow = true;
+  scene.add(ramp);
+  obstacles.push({ type: 'jump', mesh: ramp, x, z, width: 2.3, length: 3.4, triggered: false });
+}
+
+// Snow Particles & Ski Tracks
+const partGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+const partMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function spawnSpray(x, y, z, count) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(partGeo, partMat);
+    m.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.15, z + (Math.random() - 0.5) * 0.4);
+    scene.add(m);
+    particles.push({
+      mesh: m,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: Math.random() * 0.18 + 0.06,
+      vz: (Math.random() - 0.5) * 0.15,
+      life: 1.0
+    });
+  }
+}
+
+const trackGeo = new THREE.PlaneGeometry(0.14, 1.4);
+trackGeo.rotateX(-Math.PI / 2);
+const trackMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.65 });
+function leaveSkiTracks(x, y, z, yaw) {
+  [-0.24, 0.24].forEach(offset => {
+    const t = new THREE.Mesh(trackGeo, trackMat);
+    t.position.set(x + Math.cos(yaw) * offset, y + 0.04, z - Math.sin(yaw) * offset);
+    t.rotation.y = yaw;
+    t.rotation.x = SLOPE_ANGLE;
+    scene.add(t);
+    tracks.push(t);
+    if (tracks.length > 180) {
+      const old = tracks.shift();
+      scene.remove(old);
+    }
+  });
+}
+
+// 6. Game State & Controls
+let state = {};
+let highScore = Number(localStorage.getItem('alpine3DHigh')) || 0;
+document.getElementById('best').textContent = `BEST ${highScore}`;
 
 function resetGame() {
-  skier = {
-    x: 150,
-    y: 0,
-    vx: 6,
+  obstacles.forEach(o => scene.remove(o.mesh));
+  obstacles.length = 0;
+  particles.forEach(p => scene.remove(p.mesh));
+  particles.length = 0;
+  tracks.forEach(t => scene.remove(t));
+  tracks.length = 0;
+
+  state = {
+    x: 0,
+    y: getGroundY(0, 0),
+    z: 0,
+    vx: 0,
     vy: 0,
-    angle: 0,
-    angularVel: 0,
+    speed: 0.55,
+    yaw: 0,
     grounded: true,
-    onRail: false,
-    crouching: false,
+    flipAngle: 0,
     flips: 0,
-    airRotation: 0,
     airTime: 0,
+    score: 0,
+    combo: 1,
+    comboTimer: 0,
     crashed: false,
-    crashTimer: 0
+    nextSpawnZ: -25
   };
-  particles = [];
-  features = [];
-  trees = [];
-  snowflakes = Array.from({ length: 70 }, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    r: Math.random() * 2.5 + 1,
-    s: Math.random() * 1.5 + 0.5
-  }));
-  keys = { left: false, right: false, jump: false };
-  score = 0;
-  combo = 1;
-  comboTimer = 0;
-  gameOver = false;
-  wipeoutReason = '';
 
-  skier.y = getTerrainHeight(skier.x);
+  bodyPivot.rotation.set(0, 0, 0);
+  document.getElementById('gameover').style.display = 'none';
+  document.getElementById('combo').textContent = '';
 
-  // Pre-populate scenery and park features ahead
-  for (let x = 400; x < 6000; x += 180) {
-    spawnWorldChunk(x);
+  for (let i = 0; i < 45; i++) spawnRow();
+  updateGroundMesh(0);
+}
+
+function spawnRow() {
+  const z = state.nextSpawnZ;
+  state.nextSpawnZ -= (6 + Math.random() * 5);
+
+  const treeCount = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < treeCount; i++) {
+    const x = (Math.random() - 0.5) * 68;
+    if (Math.abs(x) < 3.5 && z > -35) continue;
+    createPineTree(x, z + (Math.random() - 0.5) * 4, 0.85 + Math.random() * 0.65);
+  }
+
+  const roll = Math.random();
+  if (roll < 0.26) {
+    createJumpKicker((Math.random() - 0.5) * 34, z);
+  } else if (roll < 0.45) {
+    createBoulder((Math.random() - 0.5) * 42, z, 0.8 + Math.random() * 0.6);
   }
 }
 
-// Smooth procedural alpine mountain slope
-function getBaseSlope(x) {
-  return x * 0.36 +
-    Math.sin(x * 0.0022) * 140 +
-    Math.sin(x * 0.0065) * 45 +
-    Math.cos(x * 0.0009) * 220;
-}
+// Input Handling (Touch Steering + Tap Jump + Keyboard)
+const input = { steer: 0, jump: false };
+let touchStartX = null;
 
-function getTerrainHeight(x) {
-  let y = getBaseSlope(x);
-  // Check if riding over a snow kicker jump
-  for (let f of features) {
-    if (f.type === 'jump' && x >= f.x && x <= f.x + f.w) {
-      let t = (x - f.x) / f.w;
-      // Smooth upward lip curve
-      y -= Math.pow(t, 1.8) * f.h;
-    }
-  }
-  return y;
-}
-
-function getTerrainSlopeAngle(x) {
-  const dx = 4;
-  const y1 = getTerrainHeight(x - dx);
-  const y2 = getTerrainHeight(x + dx);
-  return Math.atan2(y2 - y1, dx * 2);
-}
-
-let lastFeatureX = 500;
-function spawnWorldChunk(x) {
-  // Background/foreground pine trees
-  if (Math.random() < 0.75) {
-    trees.push({
-      x: x + Math.random() * 120,
-      scale: 0.65 + Math.random() * 0.65,
-      layer: Math.random() > 0.35 ? 'back' : 'front',
-      snowLoad: 0.5 + Math.random() * 0.5
-    });
-  }
-
-  // Park features (jumps, rails, rocks)
-  if (x - lastFeatureX > 480 + Math.random() * 320) {
-    lastFeatureX = x;
-    const roll = Math.random();
-    if (roll < 0.45) {
-      // Big Air Kicker Jump
-      features.push({
-        type: 'jump',
-        x: x,
-        w: 130 + Math.random() * 50,
-        h: 45 + Math.random() * 25
-      });
-    } else if (roll < 0.78) {
-      // Grindable Park Rail
-      features.push({
-        type: 'rail',
-        x: x,
-        w: 190 + Math.random() * 90
-      });
-    } else {
-      // Jagged Alpine Boulder
-      features.push({
-        type: 'rock',
-        x: x,
-        r: 22 + Math.random() * 14
-      });
-    }
-  }
-}
-
-// Controls (Keyboard + Multi-touch iPad)
 window.addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
-  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+  if (e.key === 'ArrowLeft' || e.key === 'a') input.steer = -1;
+  if (e.key === 'ArrowRight' || e.key === 'd') input.steer = 1;
   if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') {
-    if (!keys.jump) handleJumpPress();
-    keys.jump = true;
+    if (state.crashed) { resetGame(); return; }
+    triggerJumpOrFlip(true);
   }
-  if (gameOver && e.key === ' ') resetGame();
 });
-
 window.addEventListener('keyup', e => {
-  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
-  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
-  if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') {
-    keys.jump = false;
-    skier.crouching = false;
-  }
+  if ((e.key === 'ArrowLeft' || e.key === 'a') && input.steer < 0) input.steer = 0;
+  if ((e.key === 'ArrowRight' || e.key === 'd') && input.steer > 0) input.steer = 0;
+  if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') input.jump = false;
 });
 
-// Touch Controls: Left half = Backflip / Brake, Right half = Tuck / Jump
-canvas.addEventListener('touchstart', e => {
-  e.preventDefault();
-  if (gameOver) { resetGame(); return; }
+window.addEventListener('touchstart', e => {
+  if (state.crashed) { resetGame(); return; }
   for (let t of e.changedTouches) {
-    if (t.clientX < W * 0.45) {
-      keys.left = true;
+    if (t.clientY < window.innerHeight * 0.45 || e.touches.length > 1) {
+      triggerJumpOrFlip(true);
     } else {
-      keys.jump = true;
-      handleJumpPress();
+      touchStartX = t.clientX;
+      input.steer = t.clientX < window.innerWidth * 0.5 ? -0.85 : 0.85;
     }
   }
 }, { passive: false });
 
-canvas.addEventListener('touchend', e => {
-  e.preventDefault();
+window.addEventListener('touchmove', e => {
+  if (touchStartX !== null && e.touches.length > 0) {
+    const dx = e.touches[0].clientX - touchStartX;
+    input.steer = Math.max(-1.2, Math.min(1.2, dx / 55));
+  }
+}, { passive: false });
+
+window.addEventListener('touchend', e => {
   if (e.touches.length === 0) {
-    keys.left = false;
-    keys.right = false;
-    keys.jump = false;
-    skier.crouching = false;
-  } else {
-    keys.left = false;
-    keys.jump = false;
-    for (let t of e.touches) {
-      if (t.clientX < W * 0.45) keys.left = true;
-      else keys.jump = true;
-    }
+    input.steer = 0;
+    input.jump = false;
+    touchStartX = null;
   }
-}, { passive: false });
-
-canvas.addEventListener('mousedown', e => {
-  if (gameOver) { resetGame(); return; }
-  if (e.clientX < W * 0.45) keys.left = true;
-  else { keys.jump = true; handleJumpPress(); }
-});
-canvas.addEventListener('mouseup', () => {
-  keys.left = false;
-  keys.jump = false;
-  skier.crouching = false;
 });
 
-function handleJumpPress() {
-  if (skier.crashed) return;
-  if (skier.grounded || skier.onRail) {
-    const slopeAngle = getTerrainSlopeAngle(skier.x);
-    // Launch perpendicular + upward from slope
-    skier.vy -= 9.2;
-    skier.vx += 1.4;
-    skier.grounded = false;
-    skier.onRail = false;
-    skier.airTime = 0;
-    skier.airRotation = 0;
-    skier.flips = 0;
-    spawnSnowBurst(skier.x, skier.y, 14, '#ffffff');
+window.addEventListener('mousedown', e => {
+  if (state.crashed) { resetGame(); return; }
+  if (e.clientY < window.innerHeight * 0.45) triggerJumpOrFlip(true);
+  else input.steer = e.clientX < window.innerWidth * 0.5 ? -0.9 : 0.9;
+});
+window.addEventListener('mouseup', () => { input.steer = 0; input.jump = false; });
+
+function triggerJumpOrFlip(pressed) {
+  input.jump = pressed;
+  if (pressed && state.grounded && !state.crashed) {
+    state.grounded = false;
+    state.vy = 0.28;
+    state.airTime = 0;
+    state.flipAngle = 0;
+    state.flips = 0;
+    spawnSpray(state.x, state.y, state.z, 12);
   }
 }
 
-function spawnSnowBurst(x, y, count, color = '#ffffff') {
-  for (let i = 0; i < count; i++) {
-    particles.push({
-      x: x + (Math.random() - 0.5) * 10,
-      y: y + (Math.random() - 0.5) * 6,
-      vx: (Math.random() - 0.7) * 5,
-      vy: -Math.random() * 4 - 1,
-      size: Math.random() * 4 + 2,
-      alpha: 1,
-      color
-    });
+function wipeout(reason) {
+  if (state.crashed) return;
+  state.crashed = true;
+  spawnSpray(state.x, state.y, state.z, 28);
+  document.getElementById('reason').textContent = reason;
+  document.getElementById('finalScore').textContent = `Score: ${Math.floor(state.score)} • Tap anywhere to play again`;
+  document.getElementById('gameover').style.display = 'flex';
+  if (Math.floor(state.score) > highScore) {
+    highScore = Math.floor(state.score);
+    localStorage.setItem('alpine3DHigh', highScore);
+    document.getElementById('best').textContent = `BEST ${highScore}`;
   }
 }
 
-function triggerWipeout(reason) {
-  if (skier.crashed) return;
-  skier.crashed = true;
-  wipeoutReason = reason;
-  combo = 1;
-  spawnSnowBurst(skier.x, skier.y, 35, '#ffffff');
-  setTimeout(() => {
-    gameOver = true;
-    if (Math.floor(score) > highScore) {
-      highScore = Math.floor(score);
-      localStorage.setItem('alpineHighScore', highScore);
-    }
-  }, 650);
-}
+// 7. Main 3D Simulation Loop
+let frameCount = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  frameCount++;
 
-function update() {
-  // Snowfall update
-  for (let s of snowflakes) {
-    s.x -= (skier.vx * 0.25 + 0.6);
-    s.y += s.s;
-    if (s.x < 0) s.x += W;
-    if (s.y > H) s.y -= H;
-  }
-
-  // Particles update
   for (let i = particles.length - 1; i >= 0; i--) {
-    let p = particles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += 0.18;
-    p.alpha -= 0.025;
-    if (p.alpha <= 0) particles.splice(i, 1);
+    const p = particles[i];
+    p.mesh.position.x += p.vx;
+    p.mesh.position.y += p.vy;
+    p.mesh.position.z += p.vz;
+    p.vy -= 0.012;
+    p.life -= 0.04;
+    p.mesh.scale.setScalar(Math.max(0.01, p.life));
+    if (p.life <= 0) {
+      scene.remove(p.mesh);
+      particles.splice(i, 1);
+    }
   }
 
-  if (skier.crashed) {
-    skier.vx *= 0.94;
-    skier.x += skier.vx;
-    skier.y = getTerrainHeight(skier.x);
-    skier.angle += 0.15;
-    return;
-  }
+  if (!state.crashed) {
+    const targetYaw = -input.steer * 0.68;
+    state.yaw += (targetYaw - state.yaw) * 0.14;
 
-  if (comboTimer > 0) {
-    comboTimer--;
-    if (comboTimer === 0) combo = 1;
-  }
+    const carveDrag = Math.abs(state.yaw) * 0.012;
+    state.speed = Math.min(1.25, Math.max(0.42, state.speed + 0.0045 - carveDrag));
 
-  // Generate world ahead
-  while (lastFeatureX < skier.x + W * 2.5) {
-    spawnWorldChunk(lastFeatureX + 190);
-  }
+    const moveZ = -Math.cos(state.yaw) * state.speed;
+    const moveX = -Math.sin(state.yaw) * state.speed * 1.15;
+    state.x += moveX;
+    state.z += moveZ;
 
-  // Cleanup passed objects
-  trees = trees.filter(t => t.x > skier.x - W);
-  features = features.filter(f => f.x + (f.w || 40) > skier.x - W);
+    const groundY = getGroundY(state.x, state.z);
 
-  const groundY = getTerrainHeight(skier.x);
-  const slopeAngle = getTerrainSlopeAngle(skier.x);
+    if (state.grounded) {
+      state.y = groundY;
+      skierGroup.rotation.set(SLOPE_ANGLE, state.yaw, -state.yaw * 0.55);
+      bodyPivot.rotation.x = 0;
 
-  if (skier.grounded) {
-    // Gravity accelerates along the slope angle
-    const gravityAccel = Math.sin(slopeAngle) * 0.42;
-    skier.vx += gravityAccel;
-
-    // Speed tuck vs carving brake
-    if (keys.jump) {
-      skier.crouching = true;
-      skier.vx += 0.12;
+      if (Math.abs(input.steer) > 0.25 && frameCount % 2 === 0) {
+        spawnSpray(state.x, state.y, state.z, 2);
+      }
+      if (frameCount % 3 === 0) {
+        leaveSkiTracks(state.x, state.y, state.z, state.yaw);
+      }
     } else {
-      skier.crouching = false;
-    }
-    if (keys.left) {
-      skier.vx *= 0.965; // Carve brake
-      if (Math.random() < 0.7) spawnSnowBurst(skier.x - 8, skier.y, 2);
-    }
+      state.vy -= 0.0145;
+      state.y += state.vy;
+      state.airTime++;
 
-    // Clamp downhill speed
-    skier.vx = Math.max(4.5, Math.min(18.5, skier.vx));
-    skier.x += skier.vx;
-
-    const newGroundY = getTerrainHeight(skier.x);
-    const newSlopeAngle = getTerrainSlopeAngle(skier.x);
-
-    // Launch off steep jump lips automatically when moving fast!
-    if (slopeAngle - newSlopeAngle > 0.22 && skier.vx > 8.5) {
-      skier.grounded = false;
-      skier.vy = Math.sin(slopeAngle) * skier.vx * 1.15;
-      skier.airTime = 0;
-      skier.airRotation = 0;
-      skier.flips = 0;
-      spawnSnowBurst(skier.x, skier.y, 16);
-    } else {
-      skier.y = newGroundY;
-      skier.vy = 0;
-      skier.angle += (newSlopeAngle - skier.angle) * 0.35;
-
-      // Snow rooster tail spray
-      if (Math.random() < 0.65) {
-        particles.push({
-          x: skier.x - Math.cos(skier.angle) * 14,
-          y: skier.y - Math.sin(skier.angle) * 14,
-          vx: -skier.vx * 0.35 + (Math.random() - 0.5) * 2,
-          vy: -Math.random() * 2.2,
-          size: Math.random() * 3.5 + 1.5,
-          alpha: 0.85,
-          color: '#ffffff'
-        });
-      }
-    }
-  } else {
-    // Airborne or Grinding Rail
-    skier.x += skier.vx;
-
-    // Check Rail Grinding
-    let grindingNow = false;
-    for (let f of features) {
-      if (f.type === 'rail' && skier.x >= f.x && skier.x <= f.x + f.w) {
-        const railStartY = getBaseSlope(f.x) - 22;
-        const railEndY = getBaseSlope(f.x + f.w) - 22;
-        const t = (skier.x - f.x) / f.w;
-        const railY = railStartY + (railEndY - railStartY) * t;
-
-        if (Math.abs(skier.y - railY) < 18 && skier.vy >= -2) {
-          grindingNow = true;
-          skier.onRail = true;
-          skier.y = railY;
-          skier.vy = 0;
-          const railAngle = Math.atan2(railEndY - railStartY, f.w);
-          skier.angle += (railAngle - skier.angle) * 0.3;
-          score += 3 * combo;
-          comboTimer = 140;
-          if (Math.random() < 0.6) spawnSnowBurst(skier.x, skier.y + 2, 1, '#ffd166');
-        }
-      }
-    }
-
-    if (!grindingNow) {
-      if (skier.onRail) {
-        skier.onRail = false;
-        combo++;
-        comboTimer = 150;
-      }
-      skier.vy += 0.34; // Gravity
-      skier.y += skier.vy;
-      skier.airTime++;
-
-      // Backflip rotation when holding left or jump in mid-air
-      if (keys.left) {
-        skier.angularVel = -0.115;
-      } else if (keys.right) {
-        skier.angularVel = 0.095;
+      if (input.jump) {
+        state.flipAngle += 0.115;
       } else {
-        skier.angularVel *= 0.88;
+        const rem = state.flipAngle % (Math.PI * 2);
+        if (rem > Math.PI * 1.65) state.flipAngle += 0.06;
       }
 
-      skier.angle += skier.angularVel;
-      skier.airRotation += skier.angularVel;
+      bodyPivot.rotation.x = state.flipAngle;
+      state.flips = Math.floor((state.flipAngle + 0.45) / (Math.PI * 2));
 
-      // Count completed 360 flips
-      const completedFlips = Math.floor(Math.abs(skier.airRotation) / (Math.PI * 1.85));
-      if (completedFlips > skier.flips) {
-        skier.flips = completedFlips;
-        combo++;
-        comboTimer = 160;
-        spawnSnowBurst(skier.x, skier.y, 10, '#72efdd');
-      }
+      if (state.y <= groundY) {
+        const normRot = ((state.flipAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const badLanding = normRot > 0.85 && normRot < (Math.PI * 2 - 0.85);
 
-      // Check Landing
-      const landingY = getTerrainHeight(skier.x);
-      if (skier.y >= landingY) {
-        const landSlope = getTerrainSlopeAngle(skier.x);
-        // Normalize angle difference between skier and slope
-        let diff = Math.atan2(Math.sin(skier.angle - landSlope), Math.cos(skier.angle - landSlope));
+        if (badLanding) {
+          wipeout('CRASHED ON LANDING!');
+        } else {
+          state.y = groundY;
+          state.grounded = true;
+          bodyPivot.rotation.x = 0;
+          spawnSpray(state.x, state.y, state.z, 14);
 
-        if (Math.abs(diff) > 0.92) {
-          triggerWipeout('BAD LANDING ANGLE!');
-          return;
+          if (state.flips > 0) {
+            state.combo += state.flips;
+            state.comboTimer = 180;
+            state.score += state.flips * 300 * state.combo;
+            document.getElementById('combo').textContent = `${state.flips}x BACKFLIP! (${state.combo}x COMBO)`;
+          } else if (state.airTime > 20) {
+            state.score += 75 * state.combo;
+          }
         }
+      }
+    }
 
-        skier.y = landingY;
-        skier.grounded = true;
-        skier.angle = landSlope;
-        skier.angularVel = 0;
+    if (state.comboTimer > 0) {
+      state.comboTimer--;
+      if (state.comboTimer === 0) {
+        state.combo = 1;
+        document.getElementById('combo').textContent = '';
+      }
+    }
 
-        if (skier.flips > 0) {
-          score += skier.flips * 250 * combo;
-          comboTimer = 160;
-        } else if (skier.airTime > 25) {
-          score += 50 * combo;
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const obs = obstacles[i];
+      if (obs.z > state.z + 25) {
+        scene.remove(obs.mesh);
+        obstacles.splice(i, 1);
+        continue;
+      }
+
+      const dx = state.x - obs.x;
+      const dz = state.z - obs.z;
+
+      if (obs.type === 'jump') {
+        if (!obs.triggered && Math.abs(dx) < obs.width && Math.abs(dz) < obs.length) {
+          obs.triggered = true;
+          state.grounded = false;
+          state.vy = 0.34 + state.speed * 0.16;
+          state.airTime = 0;
+          state.flipAngle = 0;
+          state.flips = 0;
+          spawnSpray(state.x, state.y, state.z, 16);
         }
-        spawnSnowBurst(skier.x, skier.y, 18, '#ffffff');
+      } else if (state.grounded || state.y < getGroundY(obs.x, obs.z) + 2.2) {
+        if (Math.hypot(dx, dz) < obs.radius + 0.55) {
+          wipeout(obs.type === 'tree' ? 'SMASHED INTO A PINE TREE!' : 'HIT A BOULDER!');
+        }
       }
     }
+
+    while (state.nextSpawnZ > state.z - 160) spawnRow();
+    if (frameCount % 8 === 0) updateGroundMesh(state.z);
+
+    state.score += state.speed * 1.8;
+    document.getElementById('score').textContent = Math.floor(state.score);
+    if (state.score > 60) document.getElementById('hint').style.opacity = '0';
+  } else {
+    bodyPivot.rotation.x += 0.12;
+    bodyPivot.rotation.z += 0.08;
   }
 
-  // Check Rock Collisions
-  for (let f of features) {
-    if (f.type === 'rock') {
-      const rockY = getBaseSlope(f.x);
-      if (Math.hypot(skier.x - f.x, skier.y - (rockY - f.r * 0.4)) < f.r + 8) {
-        triggerWipeout('HIT A BOULDER!');
-        return;
-      }
-    }
-  }
+  skierGroup.position.set(state.x, state.y, state.z);
 
-  // Distance points
-  score += skier.vx * 0.12;
-}
+  const targetCamX = state.x * 0.85;
+  const targetCamY = state.y + 8.5;
+  const targetCamZ = state.z + 13.5;
 
-function drawPineTree(screenX, screenY, scale, isBack) {
-  ctx.save();
-  ctx.translate(screenX, screenY);
-  ctx.scale(scale, scale);
+  camera.position.x += (targetCamX - camera.position.x) * 0.12;
+  camera.position.y += (targetCamY - camera.position.y) * 0.14;
+  camera.position.z = targetCamZ;
+  camera.lookAt(state.x, state.y + 0.8, state.z - 12);
 
-  // Ground shadow
-  ctx.fillStyle = isBack ? 'rgba(130, 160, 195, 0.25)' : 'rgba(110, 145, 185, 0.35)';
-  ctx.beginPath();
-  ctx.ellipse(-18, 2, 34, 7, 0.25, 0, Math.PI * 2);
-  ctx.fill();
+  dirLight.position.set(state.x + 35, state.y + 55, state.z + 25);
+  dirLight.target.position.set(state.x, state.y, state.z - 10);
 
-  // Trunk
-  ctx.fillStyle = isBack ? '#4a3b32' : '#3b2d25';
-  ctx.fillRect(-5, -24, 10, 26);
-
-  // Layered evergreen boughs with snow caps
-  const tiers = [
-    { y: -22, w: 38, h: 36 },
-    { y: -44, w: 30, h: 34 },
-    { y: -64, w: 22, h: 30 },
-    { y: -82, w: 14, h: 24 }
-  ];
-
-  for (let t of tiers) {
-    // Dark green foliage
-    ctx.fillStyle = isBack ? '#2c4c47' : '#1b3834';
-    ctx.beginPath();
-    ctx.moveTo(0, t.y - t.h);
-    ctx.lineTo(-t.w, t.y);
-    ctx.lineTo(t.w, t.y);
-    ctx.closePath();
-    ctx.fill();
-
-    // Sunlit right edge highlight
-    ctx.fillStyle = isBack ? '#3a615a' : '#264d47';
-    ctx.beginPath();
-    ctx.moveTo(0, t.y - t.h);
-    ctx.lineTo(0, t.y);
-    ctx.lineTo(t.w, t.y);
-    ctx.closePath();
-    ctx.fill();
-
-    // Snow cap on branches
-    ctx.fillStyle = isBack ? '#d8e8f8' : '#f4f9ff';
-    ctx.beginPath();
-    ctx.moveTo(0, t.y - t.h);
-    ctx.lineTo(-t.w * 0.62, t.y - t.h * 0.38);
-    ctx.lineTo(0, t.y - t.h * 0.52);
-    ctx.lineTo(t.w * 0.68, t.y - t.h * 0.35);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawSkier(screenX, screenY) {
-  ctx.save();
-  ctx.translate(screenX, screenY);
-  ctx.rotate(skier.angle);
-
-  const crouchOffset = skier.crouching ? 5 : 0;
-
-  // Twin-tip Skis
-  ctx.strokeStyle = '#1d3557';
-  ctx.lineWidth = 3.5;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-20, -2);
-  ctx.quadraticCurveTo(-24, -4, -25, -6); // Rear tip
-  ctx.moveTo(-20, -2);
-  ctx.lineTo(22, -2);
-  ctx.quadraticCurveTo(26, -4, 27, -7); // Front tip
-  ctx.stroke();
-
-  // Ski neon accent
-  ctx.strokeStyle = '#ff595e';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(-14, -2.5);
-  ctx.lineTo(18, -2.5);
-  ctx.stroke();
-
-  // Legs (Dark ski pants)
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 5.5;
-  ctx.beginPath();
-  ctx.moveTo(-2, -3);
-  ctx.lineTo(3, -13 + crouchOffset * 0.5);
-  ctx.lineTo(-2, -22 + crouchOffset);
-  ctx.stroke();
-
-  // Torso (Bright alpine jacket - high contrast against snow like GMA2)
-  ctx.strokeStyle = '#ff6b35';
-  ctx.lineWidth = 7.5;
-  ctx.beginPath();
-  ctx.moveTo(-2, -22 + crouchOffset);
-  ctx.lineTo(5, -35 + crouchOffset);
-  ctx.stroke();
-
-  // Backpack
-  ctx.fillStyle = '#2b2d42';
-  ctx.beginPath();
-  ctx.roundRect(-8, -35 + crouchOffset, 6, 12, 2);
-  ctx.fill();
-
-  // Arm & Ski Pole
-  ctx.strokeStyle = '#ff8c42';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(4, -33 + crouchOffset);
-  ctx.lineTo(11, -24 + crouchOffset);
-  ctx.stroke();
-
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(11, -24 + crouchOffset);
-  ctx.lineTo(-14, -14 + crouchOffset);
-  ctx.stroke();
-
-  // Head & Helmet
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.arc(6, -41 + crouchOffset, 5.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Reflective Ski Goggles
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath();
-  ctx.roundRect(8, -43 + crouchOffset, 5, 3.5, 1.5);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-function draw() {
-  // 1. Golden-hour Alpine Sky Gradient
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-  skyGrad.addColorStop(0, '#3a6ea5');
-  skyGrad.addColorStop(0.55, '#89b4d8');
-  skyGrad.addColorStop(1, '#fceabb');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, W, H);
-
-  // Soft low sun glow
-  const sunGrad = ctx.createRadialGradient(W * 0.78, H * 0.25, 10, W * 0.78, H * 0.25, 220);
-  sunGrad.addColorStop(0, 'rgba(255, 250, 220, 0.9)');
-  sunGrad.addColorStop(0.3, 'rgba(255, 225, 160, 0.35)');
-  sunGrad.addColorStop(1, 'rgba(255, 225, 160, 0)');
-  ctx.fillStyle = sunGrad;
-  ctx.fillRect(0, 0, W, H);
-
-  // 2. Parallax Distant Mountain Peaks
-  drawParallaxRange(0.08, H * 0.48, 170, '#7294b8', '#b8d0e8');
-  drawParallaxRange(0.18, H * 0.58, 125, '#54779c', '#9ebad8');
-
-  // Camera tracks skier smoothly
-  const camX = skier.x - W * 0.24;
-  const camY = skier.y - H * 0.48;
-
-  // 3. Back Layer Pine Trees
-  for (let t of trees) {
-    if (t.layer === 'back') {
-      const sx = t.x - camX;
-      const sy = getBaseSlope(t.x) - camY;
-      if (sx > -100 && sx < W + 100) drawPineTree(sx, sy, t.scale, true);
-    }
-  }
-
-  // 4. Park Features (Rails & Boulders)
-  for (let f of features) {
-    if (f.type === 'rail') {
-      const sx1 = f.x - camX;
-      const sy1 = getBaseSlope(f.x) - camY;
-      const sx2 = (f.x + f.w) - camX;
-      const sy2 = getBaseSlope(f.x + f.w) - camY;
-
-      // Support posts
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(sx1 + 15, sy1); ctx.lineTo(sx1 + 15, sy1 - 22);
-      ctx.moveTo(sx2 - 15, sy2); ctx.lineTo(sx2 - 15, sy2 - 22);
-      ctx.stroke();
-
-      // Metal Grind Bar
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(sx1, sy1 - 22);
-      ctx.lineTo(sx2, sy2 - 22);
-      ctx.stroke();
-    } else if (f.type === 'rock') {
-      const sx = f.x - camX;
-      const sy = getBaseSlope(f.x) - camY;
-      ctx.fillStyle = '#475569';
-      ctx.beginPath();
-      ctx.moveTo(sx - f.r, sy + 6);
-      ctx.lineTo(sx - f.r * 0.6, sy - f.r * 0.85);
-      ctx.lineTo(sx + f.r * 0.3, sy - f.r);
-      ctx.lineTo(sx + f.r, sy + 6);
-      ctx.closePath();
-      ctx.fill();
-
-      // Snow dusting on top of boulder
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(sx - f.r * 0.6, sy - f.r * 0.85);
-      ctx.lineTo(sx + f.r * 0.3, sy - f.r);
-      ctx.lineTo(sx + f.r * 0.5, sy - f.r * 0.55);
-      ctx.lineTo(sx - f.r * 0.1, sy - f.r * 0.5);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  // 5. Main Snow Slope Terrain with Rim Lighting & Sub-surface Shading
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  for (let sx = 0; sx <= W + 20; sx += 12) {
-    const worldX = camX + sx;
-    const screenY = getTerrainHeight(worldX) - camY;
-    ctx.lineTo(sx, screenY);
-  }
-  ctx.lineTo(W + 20, H);
-  ctx.closePath();
-
-  const snowGrad = ctx.createLinearGradient(0, H * 0.35, 0, H);
-  snowGrad.addColorStop(0, '#f8fbff');
-  snowGrad.addColorStop(0.3, '#dceaf7');
-  snowGrad.addColorStop(1, '#9cb9d6');
-  ctx.fillStyle = snowGrad;
-  ctx.fill();
-
-  // Warm golden sunlight crust along the top snow edge
-  ctx.strokeStyle = '#fff9e6';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (let sx = 0; sx <= W + 20; sx += 12) {
-    const worldX = camX + sx;
-    const screenY = getTerrainHeight(worldX) - camY;
-    if (sx === 0) ctx.moveTo(sx, screenY);
-    else ctx.lineTo(sx, screenY);
-  }
-  ctx.stroke();
-
-  // 6. Skier & Snow Particles
-  drawSkier(skier.x - camX, skier.y - camY);
-
-  for (let p of particles) {
-    ctx.globalAlpha = Math.max(0, p.alpha);
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x - camX, p.y - camY, p.size, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // 7. Foreground Trees (Depth Layer)
-  for (let t of trees) {
-    if (t.layer === 'front') {
-      const sx = t.x - camX;
-      const sy = getBaseSlope(t.x) - camY;
-      if (sx > -100 && sx < W + 100) drawPineTree(sx, sy, t.scale * 1.15, false);
-    }
-  }
-
-  // 8. Ambient Snowflakes
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  for (let s of snowflakes) {
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 9. Minimalist Modern HUD
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '700 26px -apple-system, sans-serif';
-  ctx.fillText(`${Math.floor(score)}`, 26, 44);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-  ctx.font = '600 14px -apple-system, sans-serif';
-  ctx.fillText(`BEST ${highScore}`, 26, 66);
-
-  if (combo > 1) {
-    ctx.fillStyle = '#ff595e';
-    ctx.font = '800 22px -apple-system, sans-serif';
-    ctx.fillText(`${combo}x COMBO`, 26, 96);
-  }
-
-  // Subtle Touch Control Guide at start
-  if (score < 45 && !gameOver) {
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.font = '600 15px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('HOLD LEFT: Backflip / Brake   •   TAP / HOLD RIGHT: Jump / Tuck', W / 2, H - 28);
-    ctx.textAlign = 'left';
-  }
-
-  if (gameOver) {
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.font = '800 40px -apple-system, sans-serif';
-    ctx.fillText('WIPEOUT', W / 2, H * 0.42);
-    ctx.fillStyle = '#ffd166';
-    ctx.font = '700 18px -apple-system, sans-serif';
-    ctx.fillText(wipeoutReason, W / 2, H * 0.48);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '600 18px -apple-system, sans-serif';
-    ctx.fillText(`Score: ${Math.floor(score)}   •   Tap anywhere to drop in again`, W / 2, H * 0.55);
-    ctx.textAlign = 'left';
-  }
-}
-
-function drawParallaxRange(speedFactor, baseY, amp, shadowColor, snowColor) {
-  const offset = skier.x * speedFactor;
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  for (let x = 0; x <= W + 40; x += 25) {
-    const wx = x + offset;
-    const peak = Math.sin(wx * 0.003) * amp + Math.cos(wx * 0.0075) * (amp * 0.45);
-    ctx.lineTo(x, baseY - Math.abs(peak));
-  }
-  ctx.lineTo(W + 40, H);
-  ctx.closePath();
-
-  const grad = ctx.createLinearGradient(0, baseY - amp, 0, H);
-  grad.addColorStop(0, snowColor);
-  grad.addColorStop(0.5, shadowColor);
-  grad.addColorStop(1, '#3b5978');
-  ctx.fillStyle = grad;
-  ctx.fill();
-}
-
-function loop() {
-  update();
-  draw();
-  requestAnimationFrame(loop);
+  renderer.render(scene, camera);
 }
 
 resetGame();
-loop();
+animate();
 </script>
 </body>
 </html>
