@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ski Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; }
+    body { background: #dceeff; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; font-family: -apple-system, sans-serif; }
+    canvas { background: #ffffff; max-width: 100%; max-height: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.15); }
+  </style>
+</head>
+<body>
+<canvas id="game" width="600" height="800"></canvas>
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  let skier, obstacles, tracks, keys, score, highScore, gameOver;
+  highScore = Number(localStorage.getItem('skiHighScore')) || 0;
+
+  function resetGame() {
+    skier = { x: 300, y: 180, vx: 0, speed: 5, radius: 10 };
+    obstacles = [];
+    tracks = [];
+    keys = {};
+    score = 0;
+    gameOver = false;
+  }
+  resetGame();
+
+  // Keyboard controls
+  window.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (gameOver && e.key === ' ') resetGame();
+  });
+  window.addEventListener('keyup', e => keys[e.key] = false);
+
+  // iPad & Mobile Touch controls
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (gameOver) { resetGame(); return; }
+    const rect = canvas.getBoundingClientRect();
+    const touchX = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+    keys['ArrowLeft'] = touchX < canvas.width / 2;
+    keys['ArrowRight'] = touchX >= canvas.width / 2;
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', () => {
+    keys['ArrowLeft'] = false;
+    keys['ArrowRight'] = false;
+  });
+
+  canvas.addEventListener('mousedown', () => { if (gameOver) resetGame(); });
+
+  function update() {
+    if (gameOver) return;
+
+    if (keys['ArrowLeft'] || keys['a']) skier.vx -= 0.45;
+    if (keys['ArrowRight'] || keys['d']) skier.vx += 0.45;
+    skier.vx *= 0.91;
+    skier.x = Math.max(20, Math.min(canvas.width - 20, skier.x + skier.vx));
+
+    skier.speed += 0.0025;
+    score += skier.speed * 0.05;
+
+    // Leave ski tracks
+    tracks.push({ x: skier.x, y: skier.y, vx: skier.vx });
+    for (let i = tracks.length - 1; i >= 0; i--) {
+      tracks[i].y -= skier.speed;
+      if (tracks[i].y < -20) tracks.splice(i, 1);
+    }
+
+    // Spawn trees & rocks
+    if (Math.random() < 0.085) {
+      obstacles.push({
+        x: Math.random() * (canvas.width - 50) + 25,
+        y: canvas.height + 30,
+        radius: Math.random() > 0.25 ? 16 : 12,
+        type: Math.random() > 0.25 ? 'tree' : 'rock'
+      });
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      let obs = obstacles[i];
+      obs.y -= skier.speed;
+
+      if (Math.hypot(skier.x - obs.x, skier.y - obs.y) < skier.radius + obs.radius - 4) {
+        gameOver = true;
+        if (Math.floor(score) > highScore) {
+          highScore = Math.floor(score);
+          localStorage.setItem('skiHighScore', highScore);
+        }
+      }
+      if (obs.y < -40) obstacles.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw ski tracks
+    ctx.strokeStyle = '#e2effa';
+    ctx.lineWidth = 3;
+    for (let t of tracks) {
+      ctx.beginPath();
+      ctx.moveTo(t.x - 5, t.y);
+      ctx.lineTo(t.x - 5 - t.vx, t.y - 8);
+      ctx.moveTo(t.x + 5, t.y);
+      ctx.lineTo(t.x + 5 - t.vx, t.y - 8);
+      ctx.stroke();
+    }
+
+    // Draw Skier
+    ctx.save();
+    ctx.translate(skier.x, skier.y);
+    ctx.rotate(-skier.vx * 0.06);
+    ctx.fillStyle = '#0066cc';
+    ctx.beginPath();
+    ctx.moveTo(0, 15);
+    ctx.lineTo(-10, -10);
+    ctx.lineTo(10, -10);
+    ctx.fill();
+    ctx.restore();
+
+    // Draw Obstacles
+    for (let obs of obstacles) {
+      if (obs.type === 'tree') {
+        ctx.fillStyle = '#2d8a4e';
+        ctx.beginPath();
+        ctx.moveTo(obs.x, obs.y - 22);
+        ctx.lineTo(obs.x - 16, obs.y + 15);
+        ctx.lineTo(obs.x + 16, obs.y + 15);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#7f8c8d';
+        ctx.beginPath();
+        ctx.arc(obs.x, obs.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Scoreboard
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 20px -apple-system, sans-serif';
+    ctx.fillText(`Distance: ${Math.floor(score)}m`, 20, 35);
+    ctx.fillStyle = '#666';
+    ctx.font = '16px -apple-system, sans-serif';
+    ctx.fillText(`Best: ${highScore}m`, 20, 60);
+
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 38px -apple-system, sans-serif';
+      ctx.fillText('WIPEOUT!', canvas.width / 2, 370);
+      ctx.font = '20px -apple-system, sans-serif';
+      ctx.fillText('Tap screen to play again', canvas.width / 2, 415);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
+</body>
+</html>
