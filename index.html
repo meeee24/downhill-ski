@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Warplane Skies: Hangar & Unlocks</title>
+  <title>WARPLANE SKIES 1945: Monochrome Edition</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     body {
-      background: #121417;
+      background: #0a0a0a;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       height: 100vh;
-      color: #e0e6ed;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #f0f0f0;
+      font-family: 'Courier New', Courier, monospace;
       overflow: hidden;
       touch-action: none;
     }
@@ -23,112 +23,172 @@
       max-width: 100vw;
       display: flex;
       justify-content: space-between;
-      padding: 10px 15px;
-      background: #1e2229;
-      border: 2px solid #323842;
+      align-items: center;
+      padding: 8px 15px;
+      background: #141414;
+      border: 2px solid #555;
       border-bottom: none;
       font-size: 13px;
+      letter-spacing: 1px;
     }
-    .p1-hud { color: #63b3ed; font-weight: bold; }
-    .credits-hud { color: #f6ad55; font-weight: bold; }
-    .p2-hud { color: #fc8181; font-weight: bold; }
+    .p1-hud { color: #ffffff; font-weight: bold; }
+    .credits-hud { color: #000; background: #fff; font-weight: bold; padding: 2px 8px; }
+    .p2-hud { color: #bbbbbb; font-weight: bold; }
     canvas {
-      border: 2px solid #323842;
-      background: #000;
+      border: 2px solid #555;
+      background: #f5f5f5;
       display: block;
       max-width: 100vw;
       cursor: crosshair;
     }
     #menu {
       position: absolute;
-      background: rgba(18, 20, 23, 0.96);
-      padding: 24px 32px;
-      border: 2px solid #4a5568;
+      background: rgba(14, 14, 14, 0.97);
+      padding: 18px 24px;
+      border: 2px solid #fff;
       text-align: center;
-      border-radius: 8px;
       z-index: 10;
-      width: 820px;
-      max-width: 95vw;
+      width: 940px;
+      max-width: 96vw;
+      max-height: 92vh;
+      overflow-y: auto;
     }
-    #menu h1 { margin-bottom: 6px; letter-spacing: 2px; color: #f6ad55; }
+    #menu h1 { margin-bottom: 4px; letter-spacing: 3px; color: #fff; font-size: 22px; text-transform: uppercase; }
+    .subtitle { font-size: 11px; color: #aaa; margin-bottom: 10px; letter-spacing: 1px; }
     .bank-bar {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: bold;
-      color: #fbd38d;
-      margin-bottom: 16px;
-      background: #2d3748;
+      color: #000;
+      background: #fff;
       display: inline-block;
+      padding: 4px 16px;
+      margin-bottom: 12px;
+    }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn {
+      background: #1a1a1a;
+      color: #aaa;
+      border: 1px solid #666;
       padding: 6px 16px;
-      border-radius: 20px;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
     }
-    .hangar-grid {
+    .tab-btn.active { background: #fff; color: #000; border-color: #fff; }
+    .arsenal-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 20px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
     }
-    .plane-card {
-      background: #1a202c;
-      border: 2px solid #4a5568;
-      border-radius: 6px;
-      padding: 12px;
+    .card {
+      background: #161616;
+      border: 1px solid #444;
+      padding: 8px;
       text-align: left;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
-    .plane-card.equipped { border-color: #48bb78; background: #1c2b24; }
-    .plane-card.locked { opacity: 0.85; }
-    .plane-card h3 { font-size: 14px; color: #90cdf4; margin-bottom: 4px; }
-    .plane-role { font-size: 11px; color: #a0aec0; margin-bottom: 8px; text-transform: uppercase; }
-    .stat-line { font-size: 11px; margin-bottom: 3px; color: #e2e8f0; }
+    .card.equipped { border: 2px solid #fff; background: #262626; }
+    .card.locked { opacity: 0.72; }
+    .card h3 { font-size: 11px; color: #fff; margin-bottom: 2px; }
+    .card-tier { font-size: 9px; color: #888; margin-bottom: 6px; text-transform: uppercase; }
+    .stat-line { font-size: 10px; margin-bottom: 2px; color: #ccc; }
     .card-btn {
-      margin-top: 10px;
+      margin-top: 8px;
       width: 100%;
-      padding: 7px;
+      padding: 5px;
+      font-size: 10px;
+      font-family: inherit;
+      font-weight: bold;
+      border: 1px solid #888;
+      cursor: pointer;
+    }
+    .btn-equip { background: #222; color: #fff; }
+    .btn-equip:hover { background: #444; }
+    .btn-equipped { background: #fff; color: #000; cursor: default; }
+    .btn-unlock { background: #ccc; color: #000; }
+    .btn-unlock:disabled { background: #1a1a1a; color: #555; border-color: #333; cursor: not-allowed; }
+    .controls-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      text-align: left;
+      margin-bottom: 16px;
+      background: #181818;
+      padding: 14px;
+      border: 1px solid #555;
+    }
+    .ctrl-group h3 { font-size: 13px; margin-bottom: 8px; border-bottom: 1px solid #444; padding-bottom: 4px; color: #fff; }
+    .bind-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
       font-size: 12px;
-      font-weight: bold;
-      border: none;
-      border-radius: 4px;
+    }
+    .bind-btn {
+      background: #222;
+      color: #fff;
+      border: 1px solid #888;
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      min-width: 110px;
+    }
+    .bind-btn.listening { background: #fff; color: #000; border-color: #fff; }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
       cursor: pointer;
     }
-    .btn-equip { background: #3182ce; color: #fff; }
-    .btn-equipped { background: #2f855a; color: #fff; cursor: default; }
-    .btn-unlock { background: #d69e2e; color: #1a202c; }
-    .btn-unlock:disabled { background: #4a5568; color: #a0aec0; cursor: not-allowed; }
     .mode-btns button {
-      background: #2b6cb0;
-      color: white;
-      border: none;
-      padding: 12px 26px;
+      background: #fff;
+      color: #000;
+      border: 2px solid #fff;
+      padding: 10px 24px;
       margin: 0 8px;
-      font-size: 15px;
+      font-family: inherit;
+      font-size: 14px;
       font-weight: bold;
       cursor: pointer;
-      border-radius: 4px;
+      letter-spacing: 1px;
     }
-    .mode-btns button:hover { background: #3182ce; }
+    .mode-btns button:hover { background: #ccc; }
   </style>
 </head>
 <body>
 
   <div id="hud">
-    <div class="p1-hud" id="p1-stats">P1: HP 100 | Throttle 0% | Bombs 4</div>
-    <div class="credits-hud" id="credits-hud">CREDITS: 0 CR</div>
-    <div class="p2-hud" id="p2-stats">AI: HP 100 | Spd 0</div>
+    <div class="p1-hud" id="p1-stats">ALLIED: HP 100 | THR 0% | BOMBS 4</div>
+    <div class="credits-hud" id="credits-hud">REQUISITION: 0 CR</div>
+    <div class="p2-hud" id="p2-stats">AXIS: HP 100 | SPD 0</div>
   </div>
 
   <canvas id="game" width="1000" height="540"></canvas>
 
   <div id="menu">
-    <h1>WARPLANE SKIES: HANGAR</h1>
-    <div class="bank-bar" id="menu-credits">WAR CREDITS: 0 CR</div>
+    <h1>WARPLANE SKIES 1945</h1>
+    <div class="subtitle">WWII MONOCHROME // ZOOMED-OUT TRACKING // EASY FLIGHT &amp; CUSTOM CONTROLS</div>
+    <div class="bank-bar" id="menu-credits">REQUISITION FUNDS: 0 CR</div>
 
-    <div class="hangar-grid" id="hangar-grid"></div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-planes" onclick="switchTab('planes')">AIRCRAFT (10)</button>
+      <button class="tab-btn" id="tab-guns" onclick="switchTab('guns')">GUNS &amp; MISSILES (10)</button>
+      <button class="tab-btn" id="tab-controls" onclick="switchTab('controls')">CUSTOMIZE CONTROLS</button>
+    </div>
+
+    <div class="arsenal-grid" id="arsenal-grid"></div>
+    <div class="controls-panel" id="controls-panel" style="display:none;"></div>
 
     <div class="mode-btns">
-      <button onclick="startGame('AI')">LAUNCH: 1P vs AI BOT</button>
-      <button onclick="startGame('PVP')">LAUNCH: 2P LOCAL VERSUS</button>
+      <button onclick="startGame('AI')">SORTIE: 1P vs LUFTWAFFE AI</button>
+      <button onclick="startGame('PVP')">DOGFIGHT: 2P LOCAL VERSUS</button>
     </div>
   </div>
 
@@ -136,83 +196,82 @@
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     const menu = document.getElementById('menu');
-    const hangarGrid = document.getElementById('hangar-grid');
+    const arsenalGrid = document.getElementById('arsenal-grid');
+    const controlsPanel = document.getElementById('controls-panel');
     const menuCredits = document.getElementById('menu-credits');
     const creditsHud = document.getElementById('credits-hud');
     const p1Stats = document.getElementById('p1-stats');
     const p2Stats = document.getElementById('p2-stats');
 
-    const WORLD_WIDTH = 3600;
-    const GROUND_Y = 480;
+    // Expanded Zoomed-Out World Dimensions
+    const WORLD_WIDTH = 5200;
+    const GROUND_Y = 780;
+    const CAMERA_ZOOM = 0.68; // Zoomed out for wide tactical visibility
+
     let gameMode = 'AI';
     let gameRunning = false;
+    let activeTab = 'planes';
+    let listeningAction = null;
 
-    // Aircraft Catalog & Stats
-    const AIRCRAFT_CATALOG = [
-      {
-        id: 'trainer',
-        name: 'P-26 Peashooter',
-        role: 'Balanced Scout',
-        cost: 0,
-        maxSpeed: 6.4,
-        turnRate: 0.042,
-        maxHp: 100,
-        maxBombs: 4,
-        fireRate: 9,
-        damage: 10,
-        color: '#3182ce'
-      },
-      {
-        id: 'interceptor',
-        name: 'F4U Corsair',
-        role: 'Fast Interceptor',
-        cost: 150,
-        maxSpeed: 8.2,
-        turnRate: 0.055,
-        maxHp: 90,
-        maxBombs: 3,
-        fireRate: 6,
-        damage: 9,
-        color: '#00b5d8'
-      },
-      {
-        id: 'bomber',
-        name: 'B-25 Mitchell',
-        role: 'Heavy Bomber',
-        cost: 300,
-        maxSpeed: 5.6,
-        turnRate: 0.032,
-        maxHp: 170,
-        maxBombs: 10,
-        fireRate: 10,
-        damage: 12,
-        color: '#38a169'
-      },
-      {
-        id: 'jet',
-        name: 'Me-262 Schwalbe',
-        role: 'Proto-Jet Fighter',
-        cost: 600,
-        maxSpeed: 9.8,
-        turnRate: 0.05,
-        maxHp: 130,
-        maxBombs: 6,
-        fireRate: 4,
-        damage: 11,
-        color: '#805ad5'
-      }
+    // Slower, Easier-to-Control 10 WW2 Aircraft (Tier 10 = Fighter Jet)
+    const PLANES_CATALOG = [
+      { id: 'p1', tier: 'I - Trainer', name: 'Boeing P-26', cost: 0, maxSpeed: 3.6, turnRate: 0.032, maxHp: 110, maxBombs: 3, isJet: false },
+      { id: 'p2', tier: 'II - Biplane', name: 'Gloster Gladiator', cost: 100, maxSpeed: 3.9, turnRate: 0.038, maxHp: 120, maxBombs: 3, isJet: false },
+      { id: 'p3', tier: 'III - Fighter', name: 'Curtiss P-40', cost: 220, maxSpeed: 4.2, turnRate: 0.035, maxHp: 135, maxBombs: 4, isJet: false },
+      { id: 'p4', tier: 'IV - Interceptor', name: 'Supermarine Spitfire', cost: 360, maxSpeed: 4.6, turnRate: 0.042, maxHp: 145, maxBombs: 4, isJet: false },
+      { id: 'p5', tier: 'V - Dogfighter', name: 'Bf 109 Gustav', cost: 520, maxSpeed: 4.9, turnRate: 0.040, maxHp: 155, maxBombs: 5, isJet: false },
+      { id: 'p6', tier: 'VI - Dive Bomber', name: 'Ju 87 Stuka', cost: 700, maxSpeed: 4.1, turnRate: 0.032, maxHp: 190, maxBombs: 8, isJet: false },
+      { id: 'p7', tier: 'VII - Naval Fighter', name: 'F4U Corsair', cost: 900, maxSpeed: 5.2, turnRate: 0.038, maxHp: 170, maxBombs: 6, isJet: false },
+      { id: 'p8', tier: 'VIII - Long Range', name: 'P-51D Mustang', cost: 1150, maxSpeed: 5.5, turnRate: 0.042, maxHp: 185, maxBombs: 6, isJet: false },
+      { id: 'p9', tier: 'IX - Heavy Bomber', name: 'B-17 Flying Fortress', cost: 1450, maxSpeed: 4.0, turnRate: 0.028, maxHp: 300, maxBombs: 14, isJet: false },
+      { id: 'p10', tier: 'X - Fighter Jet', name: 'Me 262 Schwalbe Jet', cost: 2000, maxSpeed: 6.6, turnRate: 0.045, maxHp: 220, maxBombs: 8, isJet: true }
     ];
 
-    // Persistent Save State via localStorage
-    let saveData = JSON.parse(localStorage.getItem('warplane_save_v1')) || {
-      credits: 0,
-      unlocked: ['trainer'],
-      equipped: 'trainer'
+    // 10 WW2 Guns (Tier 10 = Homing Missile)
+    const GUNS_CATALOG = [
+      { id: 'g1', tier: 'I - Light MG', name: '.30 Cal Browning', cost: 0, fireRate: 11, damage: 9, speed: 11, spread: 0.015, count: 1, homing: false },
+      { id: 'g2', tier: 'II - Twin MG', name: 'Twin .303 Vickers', cost: 90, fireRate: 10, damage: 8, speed: 12, spread: 0.03, count: 2, homing: false },
+      { id: 'g3', tier: 'III - Heavy MG', name: '.50 Cal M2 Heavy', cost: 200, fireRate: 9, damage: 14, speed: 12.5, spread: 0.015, count: 1, homing: false },
+      { id: 'g4', tier: 'IV - Quad MG', name: 'Quad .50 Wing Battery', cost: 340, fireRate: 8, damage: 10, speed: 13, spread: 0.05, count: 2, homing: false },
+      { id: 'g5', tier: 'V - Autocannon', name: '20mm Hispano Cannon', cost: 500, fireRate: 13, damage: 24, speed: 13.5, spread: 0.01, count: 1, homing: false },
+      { id: 'g6', tier: 'VI - Rapid Cannon', name: 'MG 151/20 Minengeschoss', cost: 680, fireRate: 9, damage: 22, speed: 13.5, spread: 0.015, count: 1, homing: false },
+      { id: 'g7', tier: 'VII - Heavy Cannon', name: '30mm MK 108 Cannon', cost: 880, fireRate: 16, damage: 38, speed: 12.5, spread: 0.015, count: 1, homing: false },
+      { id: 'g8', tier: 'VIII - Tank Buster', name: '37mm M4 Nose Cannon', cost: 1100, fireRate: 22, damage: 55, speed: 13, spread: 0.01, count: 1, homing: false },
+      { id: 'g9', tier: 'IX - Rocket Pod', name: 'HVAR Unguided Rockets', cost: 1400, fireRate: 26, damage: 72, speed: 11.5, spread: 0.02, count: 1, homing: false, isRocket: true },
+      { id: 'g10', tier: 'X - Guided Ordnance', name: 'Ruhrstahl X-4 Homing Missile', cost: 1900, fireRate: 34, damage: 90, speed: 9.5, spread: 0, count: 1, homing: true, isRocket: true }
+    ];
+
+    const DEFAULT_CONTROLS = {
+      p1ThrottleUp: 'KeyW',
+      p1ThrottleDown: 'KeyS',
+      p1PitchUp: 'KeyA',
+      p1PitchDown: 'KeyD',
+      p1Fire: 'Space',
+      p1Bomb: 'KeyF',
+      p2ThrottleUp: 'ArrowUp',
+      p2ThrottleDown: 'ArrowDown',
+      p2PitchUp: 'ArrowLeft',
+      p2PitchDown: 'ArrowRight',
+      p2Fire: 'Enter',
+      p2Bomb: 'ShiftRight',
+      autoLevel: true,
+      showVirtualStick: true
     };
 
+    let saveData = JSON.parse(localStorage.getItem('warplane_1945_bw_v2')) || {
+      credits: 0,
+      unlockedPlanes: ['p1'],
+      equippedPlane: 'p1',
+      unlockedGuns: ['g1'],
+      equippedGun: 'g1',
+      controls: { ...DEFAULT_CONTROLS }
+    };
+    if (!saveData.controls) saveData.controls = { ...DEFAULT_CONTROLS };
+
     function persistSave() {
-      localStorage.setItem('warplane_save_v1', JSON.stringify(saveData));
-      updateCreditsUI();
+      localStorage.setItem('warplane_1945_bw_v2', JSON.stringify(saveData));
+      menuCredits.textContent = `REQUISITION FUNDS: ${saveData.credits} CR`;
+      creditsHud.textContent = `REQUISITION: ${saveData.credits} CR`;
     }
 
     function addCredits(amount) {
@@ -220,68 +279,192 @@
       persistSave();
     }
 
-    function updateCreditsUI() {
-      menuCredits.textContent = `WAR CREDITS: ${saveData.credits} CR`;
-      creditsHud.textContent = `CREDITS: ${saveData.credits} CR`;
+    function formatKeyName(code) {
+      return code.replace('Key', '').replace('Arrow', '').replace('Digit', '');
     }
 
-    function renderHangar() {
-      updateCreditsUI();
-      hangarGrid.innerHTML = '';
+    window.switchTab = function(tab) {
+      activeTab = tab;
+      listeningAction = null;
+      document.getElementById('tab-planes').classList.toggle('active', tab === 'planes');
+      document.getElementById('tab-guns').classList.toggle('active', tab === 'guns');
+      document.getElementById('tab-controls').classList.toggle('active', tab === 'controls');
 
-      AIRCRAFT_CATALOG.forEach(ac => {
-        const isUnlocked = saveData.unlocked.includes(ac.id);
-        const isEquipped = saveData.equipped === ac.id;
-
-        const card = document.createElement('div');
-        card.className = `plane-card ${isEquipped ? 'equipped' : ''} ${!isUnlocked ? 'locked' : ''}`;
-
-        let btnHtml = '';
-        if (isEquipped) {
-          btnHtml = `<button class="card-btn btn-equipped">EQUIPPED</button>`;
-        } else if (isUnlocked) {
-          btnHtml = `<button class="card-btn btn-equip" onclick="equipPlane('${ac.id}')">EQUIP</button>`;
-        } else {
-          const canAfford = saveData.credits >= ac.cost;
-          btnHtml = `<button class="card-btn btn-unlock" ${canAfford ? '' : 'disabled'} onclick="unlockPlane('${ac.id}')">UNLOCK (${ac.cost} CR)</button>`;
-        }
-
-        card.innerHTML = `
-          <div>
-            <h3>${ac.name}</h3>
-            <div class="plane-role">${ac.role}</div>
-            <div class="stat-line">Speed: ${Math.round(ac.maxSpeed * 55)} km/h</div>
-            <div class="stat-line">Armor: ${ac.maxHp} HP</div>
-            <div class="stat-line">Bombs: ${ac.maxBombs}</div>
-            <div class="stat-line">Fire Rate: ${Math.round(60 / ac.fireRate)}/s</div>
-          </div>
-          ${btnHtml}
-        `;
-        hangarGrid.appendChild(card);
-      });
-    }
-
-    window.unlockPlane = function(id) {
-      const ac = AIRCRAFT_CATALOG.find(a => a.id === id);
-      if (ac && saveData.credits >= ac.cost && !saveData.unlocked.includes(id)) {
-        saveData.credits -= ac.cost;
-        saveData.unlocked.push(id);
-        saveData.equipped = id;
-        persistSave();
-        renderHangar();
+      if (tab === 'controls') {
+        arsenalGrid.style.display = 'none';
+        controlsPanel.style.display = 'grid';
+        renderControlsMenu();
+      } else {
+        arsenalGrid.style.display = 'grid';
+        controlsPanel.style.display = 'none';
+        renderArsenal();
       }
     };
 
-    window.equipPlane = function(id) {
-      if (saveData.unlocked.includes(id)) {
-        saveData.equipped = id;
-        persistSave();
-        renderHangar();
+    function renderControlsMenu() {
+      const c = saveData.controls;
+      const p1Binds = [
+        ['p1ThrottleUp', 'Throttle Up'],
+        ['p1ThrottleDown', 'Throttle Down'],
+        ['p1PitchUp', 'Nose Up (Climb)'],
+        ['p1PitchDown', 'Nose Down (Dive)'],
+        ['p1Fire', 'Fire Gun / Missile'],
+        ['p1Bomb', 'Drop Bomb']
+      ];
+      const p2Binds = [
+        ['p2ThrottleUp', 'Throttle Up'],
+        ['p2ThrottleDown', 'Throttle Down'],
+        ['p2PitchUp', 'Nose Up (Climb)'],
+        ['p2PitchDown', 'Nose Down (Dive)'],
+        ['p2Fire', 'Fire Gun / Missile'],
+        ['p2Bomb', 'Drop Bomb']
+      ];
+
+      controlsPanel.innerHTML = `
+        <div class="ctrl-group">
+          <h3>PLAYER 1 KEYBINDS &amp; FLIGHT ASSIST</h3>
+          ${p1Binds.map(([act, label]) => `
+            <div class="bind-row">
+              <span>${label}</span>
+              <button class="bind-btn ${listeningAction === act ? 'listening' : ''}" onclick="rebindKey('${act}')">
+                ${listeningAction === act ? 'PRESS KEY...' : formatKeyName(c[act])}
+              </button>
+            </div>
+          `).join('')}
+          <label class="toggle-row">
+            <input type="checkbox" ${c.autoLevel ? 'checked' : ''} onchange="toggleSetting('autoLevel', this.checked)">
+            Easy Auto-Leveling (Plane gently levels out when stick released)
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" ${c.showVirtualStick ? 'checked' : ''} onchange="toggleSetting('showVirtualStick', this.checked)">
+            Show On-Screen Throttle &amp; Steering Joystick
+          </label>
+        </div>
+        <div class="ctrl-group">
+          <h3>PLAYER 2 KEYBINDS (2P LOCAL)</h3>
+          ${p2Binds.map(([act, label]) => `
+            <div class="bind-row">
+              <span>${label}</span>
+              <button class="bind-btn ${listeningAction === act ? 'listening' : ''}" onclick="rebindKey('${act}')">
+                ${listeningAction === act ? 'PRESS KEY...' : formatKeyName(c[act])}
+              </button>
+            </div>
+          `).join('')}
+          <button class="card-btn btn-equip" style="margin-top:14px;" onclick="resetControls()">RESET DEFAULTS</button>
+        </div>
+      `;
+    }
+
+    window.rebindKey = function(action) {
+      listeningAction = action;
+      renderControlsMenu();
+    };
+
+    window.toggleSetting = function(key, val) {
+      saveData.controls[key] = val;
+      persistSave();
+    };
+
+    window.resetControls = function() {
+      saveData.controls = { ...DEFAULT_CONTROLS };
+      listeningAction = null;
+      persistSave();
+      renderControlsMenu();
+    };
+
+    function renderArsenal() {
+      persistSave();
+      arsenalGrid.innerHTML = '';
+
+      if (activeTab === 'planes') {
+        PLANES_CATALOG.forEach(p => {
+          const unlocked = saveData.unlockedPlanes.includes(p.id);
+          const equipped = saveData.equippedPlane === p.id;
+          const card = document.createElement('div');
+          card.className = `card ${equipped ? 'equipped' : ''} ${!unlocked ? 'locked' : ''}`;
+
+          let btn = '';
+          if (equipped) btn = `<button class="card-btn btn-equipped">EQUIPPED</button>`;
+          else if (unlocked) btn = `<button class="card-btn btn-equip" onclick="equipItem('plane','${p.id}')">EQUIP</button>`;
+          else btn = `<button class="card-btn btn-unlock" ${saveData.credits >= p.cost ? '' : 'disabled'} onclick="unlockItem('plane','${p.id}')">${p.cost} CR</button>`;
+
+          card.innerHTML = `
+            <div>
+              <div class="card-tier">${p.tier}</div>
+              <h3>${p.name}</h3>
+              <div class="stat-line">SPD: ${Math.round(p.maxSpeed * 80)} km/h</div>
+              <div class="stat-line">ARMOR: ${p.maxHp} HP</div>
+              <div class="stat-line">BOMBS: ${p.maxBombs}</div>
+              <div class="stat-line">ENGINE: ${p.isJet ? 'TURBOJET' : 'PISTON'}</div>
+            </div>
+            ${btn}
+          `;
+          arsenalGrid.appendChild(card);
+        });
+      } else {
+        GUNS_CATALOG.forEach(g => {
+          const unlocked = saveData.unlockedGuns.includes(g.id);
+          const equipped = saveData.equippedGun === g.id;
+          const card = document.createElement('div');
+          card.className = `card ${equipped ? 'equipped' : ''} ${!unlocked ? 'locked' : ''}`;
+
+          let btn = '';
+          if (equipped) btn = `<button class="card-btn btn-equipped">EQUIPPED</button>`;
+          else if (unlocked) btn = `<button class="card-btn btn-equip" onclick="equipItem('gun','${g.id}')">EQUIP</button>`;
+          else btn = `<button class="card-btn btn-unlock" ${saveData.credits >= g.cost ? '' : 'disabled'} onclick="unlockItem('gun','${g.id}')">${g.cost} CR</button>`;
+
+          card.innerHTML = `
+            <div>
+              <div class="card-tier">${g.tier}</div>
+              <h3>${g.name}</h3>
+              <div class="stat-line">DMG: ${g.damage * g.count}</div>
+              <div class="stat-line">ROF: ${(60 / g.fireRate).toFixed(1)}/s</div>
+              <div class="stat-line">TYPE: ${g.homing ? 'HEAT-SEEKING' : (g.isRocket ? 'ROCKET' : 'BALLISTIC')}</div>
+            </div>
+            ${btn}
+          `;
+          arsenalGrid.appendChild(card);
+        });
       }
+    }
+
+    window.unlockItem = function(type, id) {
+      if (type === 'plane') {
+        const item = PLANES_CATALOG.find(x => x.id === id);
+        if (item && saveData.credits >= item.cost && !saveData.unlockedPlanes.includes(id)) {
+          saveData.credits -= item.cost;
+          saveData.unlockedPlanes.push(id);
+          saveData.equippedPlane = id;
+        }
+      } else {
+        const item = GUNS_CATALOG.find(x => x.id === id);
+        if (item && saveData.credits >= item.cost && !saveData.unlockedGuns.includes(id)) {
+          saveData.credits -= item.cost;
+          saveData.unlockedGuns.push(id);
+          saveData.equippedGun = id;
+        }
+      }
+      renderArsenal();
+    };
+
+    window.equipItem = function(type, id) {
+      if (type === 'plane' && saveData.unlockedPlanes.includes(id)) saveData.equippedPlane = id;
+      if (type === 'gun' && saveData.unlockedGuns.includes(id)) saveData.equippedGun = id;
+      renderArsenal();
     };
 
     const keys = {};
-    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keydown', e => {
+      if (listeningAction) {
+        e.preventDefault();
+        saveData.controls[listeningAction] = e.code;
+        listeningAction = null;
+        persistSave();
+        renderControlsMenu();
+        return;
+      }
+      keys[e.code] = true;
+    });
     window.addEventListener('keyup', e => keys[e.code] = false);
 
     // Cockpit Virtual Controls
@@ -308,7 +491,6 @@
       const dy = y - stickUI.cy;
       const dist = Math.hypot(dx, dy);
       const maxDist = stickUI.r - 12;
-
       if (dist > maxDist) {
         const angle = Math.atan2(dy, dx);
         stickUI.knobX = stickUI.cx + Math.cos(angle) * maxDist;
@@ -321,7 +503,7 @@
     }
 
     canvas.addEventListener('pointerdown', e => {
-      if (!gameRunning) return;
+      if (!gameRunning || !saveData.controls.showVirtualStick) return;
       canvas.setPointerCapture(e.pointerId);
       const pos = getCanvasCoords(e);
 
@@ -369,49 +551,57 @@
     canvas.addEventListener('pointerup', releasePointer);
     canvas.addEventListener('pointercancel', releasePointer);
 
-    // Map Environment
+    // Tall Black Mountain Range & White Sky Environment
     const mountains = [
-      { x: 500, w: 350, h: 180 }, { x: 750, w: 400, h: 240 },
-      { x: 1800, w: 450, h: 210 }, { x: 2600, w: 380, h: 190 }
+      { x: -100, w: 750, h: 360 },
+      { x: 450, w: 900, h: 460 },
+      { x: 1150, w: 820, h: 390 },
+      { x: 1800, w: 980, h: 510 },
+      { x: 2600, w: 860, h: 420 },
+      { x: 3300, w: 950, h: 480 },
+      { x: 4100, w: 850, h: 380 },
+      { x: 4750, w: 750, h: 340 }
     ];
-    const clouds = Array.from({ length: 18 }, (_, i) => ({
-      x: i * 210 + 50, y: 60 + (i % 4) * 55, scale: 0.7 + (i % 3) * 0.3
+
+    const clouds = Array.from({ length: 24 }, (_, i) => ({
+      x: i * 220 + 60, y: 120 + (i % 5) * 75, scale: 0.9 + (i % 3) * 0.4
     }));
 
     let buildings = [];
-    let bullets = [];
+    let projectiles = [];
     let bombs = [];
     let particles = [];
     let planes = [];
+    let camX = 0;
+    let camY = 0;
 
     function initMap() {
       buildings = [
-        { x: 80, w: 70, h: 35, team: 1, hp: 100, reward: 0 },
-        { x: 420, w: 30, h: 45, team: 1, hp: 60, reward: 0 },
-        { x: 1350, w: 45, h: 90, team: 0, hp: 80, reward: 30 },
-        { x: 1420, w: 60, h: 65, team: 0, hp: 80, reward: 30 },
-        { x: 1510, w: 40, h: 110, team: 0, hp: 80, reward: 40 },
-        { x: 1600, w: 75, h: 50, team: 0, hp: 80, reward: 30 },
-        { x: 3150, w: 30, h: 45, team: 2, hp: 60, reward: 50 },
-        { x: 3420, w: 70, h: 35, team: 2, hp: 100, reward: 75 }
+        { x: 90, w: 90, h: 45, team: 1, hp: 140, reward: 0 },
+        { x: 520, w: 36, h: 70, team: 1, hp: 90, reward: 0 },
+        { x: 1750, w: 60, h: 120, team: 0, hp: 90, reward: 45 },
+        { x: 1850, w: 80, h: 85, team: 0, hp: 90, reward: 45 },
+        { x: 1970, w: 55, h: 145, team: 0, hp: 90, reward: 60 },
+        { x: 2080, w: 95, h: 65, team: 0, hp: 90, reward: 50 },
+        { x: 3350, w: 40, h: 85, team: 2, hp: 100, reward: 75 },
+        { x: 4350, w: 40, h: 85, team: 2, hp: 100, reward: 75 },
+        { x: 4820, w: 95, h: 45, team: 2, hp: 150, reward: 120 }
       ];
     }
 
-    function createPlane(id, x, dir, spec, isAI) {
+    function createPlane(id, x, dir, planeSpec, gunSpec, isAI) {
       return {
-        id, x, y: GROUND_Y - 12,
+        id, x, y: GROUND_Y - 14,
         angle: dir === 1 ? 0 : Math.PI,
         speed: 0,
-        maxSpeed: spec.maxSpeed,
-        turnRate: spec.turnRate,
-        hp: spec.maxHp,
-        maxHp: spec.maxHp,
-        bombs: spec.maxBombs,
-        maxBombs: spec.maxBombs,
-        fireRate: spec.fireRate,
-        damage: spec.damage,
-        color: isAI ? '#e53e3e' : spec.color,
-        specId: spec.id,
+        maxSpeed: planeSpec.maxSpeed,
+        turnRate: planeSpec.turnRate,
+        hp: planeSpec.maxHp,
+        maxHp: planeSpec.maxHp,
+        bombs: planeSpec.maxBombs,
+        maxBombs: planeSpec.maxBombs,
+        isJet: planeSpec.isJet,
+        gun: gunSpec,
         cooldown: 0, bombCooldown: 0,
         isAI, propAngle: 0
       };
@@ -420,7 +610,7 @@
     function startGame(mode) {
       gameMode = mode;
       menu.style.display = 'none';
-      bullets = [];
+      projectiles = [];
       bombs = [];
       particles = [];
       throttleUI.value = 0;
@@ -429,105 +619,137 @@
       stickUI.pitchInput = 0;
       initMap();
 
-      const p1Spec = AIRCRAFT_CATALOG.find(a => a.id === saveData.equipped) || AIRCRAFT_CATALOG[0];
-      const aiSpec = AIRCRAFT_CATALOG[Math.min(AIRCRAFT_CATALOG.length - 1, saveData.unlocked.length - 1)];
+      const p1Plane = PLANES_CATALOG.find(a => a.id === saveData.equippedPlane) || PLANES_CATALOG[0];
+      const p1Gun = GUNS_CATALOG.find(g => g.id === saveData.equippedGun) || GUNS_CATALOG[0];
+
+      const aiTier = Math.min(PLANES_CATALOG.length - 1, Math.floor((saveData.unlockedPlanes.length + saveData.unlockedGuns.length) / 2));
+      const aiPlane = PLANES_CATALOG[aiTier];
+      const aiGun = GUNS_CATALOG[aiTier];
 
       planes = [
-        createPlane(1, 180, 1, p1Spec, false),
-        createPlane(2, 3380, -1, aiSpec, mode === 'AI')
+        createPlane(1, 220, 1, p1Plane, p1Gun, false),
+        createPlane(2, 4800, -1, aiPlane, aiGun, mode === 'AI')
       ];
       gameRunning = true;
     }
 
-    function spawnExplosion(x, y, count = 18, color = '#ed8936') {
+    function spawnExplosion(x, y, count = 22) {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const s = Math.random() * 4 + 1;
+        const s = Math.random() * 4 + 0.8;
         particles.push({
           x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
-          life: 30 + Math.random() * 20, color
+          life: 25 + Math.random() * 25,
+          shade: Math.random() > 0.35 ? '#000000' : '#777777',
+          size: 3 + Math.random() * 5
         });
       }
     }
 
     function fireGun(p) {
       if (p.cooldown > 0 || p.hp <= 0) return;
-      p.cooldown = p.fireRate;
-      bullets.push({
-        owner: p.id,
-        damage: p.damage,
-        x: p.x + Math.cos(p.angle) * 26,
-        y: p.y + Math.sin(p.angle) * 26,
-        vx: Math.cos(p.angle) * 15,
-        vy: Math.sin(p.angle) * 15,
-        life: 75
-      });
+      const g = p.gun;
+      p.cooldown = g.fireRate;
+
+      for (let i = 0; i < g.count; i++) {
+        const offsetAngle = g.count > 1 ? (i === 0 ? -g.spread : g.spread) : (Math.random() - 0.5) * g.spread;
+        const a = p.angle + offsetAngle;
+        projectiles.push({
+          owner: p.id,
+          damage: g.damage,
+          speed: g.speed,
+          homing: g.homing,
+          isRocket: g.isRocket || false,
+          x: p.x + Math.cos(p.angle) * 28,
+          y: p.y + Math.sin(p.angle) * 28,
+          vx: Math.cos(a) * g.speed,
+          vy: Math.sin(a) * g.speed,
+          angle: a,
+          life: g.homing ? 180 : 100
+        });
+      }
     }
 
     function dropBomb(p) {
       if (p.bombCooldown > 0 || p.bombs <= 0 || p.y >= GROUND_Y - 25 || p.hp <= 0) return;
       p.bombs--;
-      p.bombCooldown = 30;
+      p.bombCooldown = 28;
       bombs.push({
         owner: p.id,
         x: p.x, y: p.y + 8,
         vx: Math.cos(p.angle) * p.speed * 0.8,
-        vy: 1
+        vy: 1.0
       });
     }
 
     function updateAI(ai, target) {
       if (ai.hp <= 0) return;
-      ai.speed = Math.min(ai.maxSpeed * 0.88, ai.speed + 0.05);
+      ai.speed = Math.min(ai.maxSpeed * 0.86, ai.speed + 0.04);
 
       let tx = target.x;
-      let ty = target.y - 20;
-      if (ai.y > GROUND_Y - 90) ty = GROUND_Y - 180;
+      let ty = target.y - 25;
+      if (ai.y > GROUND_Y - 120) ty = GROUND_Y - 240;
 
       const desiredAngle = Math.atan2(ty - ai.y, tx - ai.x);
       let diff = desiredAngle - ai.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
 
-      if (ai.speed > 2.5) {
-        ai.angle += Math.sign(diff) * Math.min(Math.abs(diff), ai.turnRate * 0.75);
+      if (ai.speed > 1.6) {
+        ai.angle += Math.sign(diff) * Math.min(Math.abs(diff), ai.turnRate * 0.72);
       }
 
       const dist = Math.hypot(target.x - ai.x, target.y - ai.y);
-      if (Math.abs(diff) < 0.22 && dist < 550) fireGun(ai);
-      if (Math.abs(target.x - ai.x) < 60 && ai.y < target.y - 80) dropBomb(ai);
+      if (Math.abs(diff) < 0.25 && dist < 750) fireGun(ai);
+      if (Math.abs(target.x - ai.x) < 75 && ai.y < target.y - 90) dropBomb(ai);
     }
 
     function handleControls() {
+      const c = saveData.controls;
       const p1 = planes[0];
+
       if (p1.hp > 0) {
-        if (keys['KeyW']) throttleUI.value = Math.min(1, throttleUI.value + 0.015);
-        if (keys['KeyS']) throttleUI.value = Math.max(0, throttleUI.value - 0.015);
+        if (keys[c.p1ThrottleUp]) throttleUI.value = Math.min(1, throttleUI.value + 0.015);
+        if (keys[c.p1ThrottleDown]) throttleUI.value = Math.max(0, throttleUI.value - 0.015);
 
         const targetSpeed = throttleUI.value * p1.maxSpeed;
-        p1.speed += (targetSpeed - p1.speed) * 0.04;
+        p1.speed += (targetSpeed - p1.speed) * 0.045;
 
         let pitchRate = stickUI.pitchInput * p1.turnRate;
-        if (keys['KeyA']) pitchRate = -p1.turnRate;
-        if (keys['KeyD']) pitchRate = p1.turnRate;
+        let isSteering = Math.abs(stickUI.pitchInput) > 0.08;
 
-        if (p1.speed > 2.3) p1.angle += pitchRate;
-        if (keys['Space'] || fireBtnUI.active) fireGun(p1);
-        if (keys['KeyF']) dropBomb(p1);
+        if (keys[c.p1PitchUp]) { pitchRate = -p1.turnRate; isSteering = true; }
+        if (keys[c.p1PitchDown]) { pitchRate = p1.turnRate; isSteering = true; }
+
+        if (p1.speed > 1.5) {
+          p1.angle += pitchRate;
+
+          // Easy Auto-Leveling Assist when player lets go of steering
+          if (c.autoLevel && !isSteering && p1.y < GROUND_Y - 25) {
+            const levelAngle = Math.cos(p1.angle) >= 0 ? 0 : Math.PI;
+            let levelDiff = levelAngle - p1.angle;
+            while (levelDiff > Math.PI) levelDiff -= Math.PI * 2;
+            while (levelDiff < -Math.PI) levelDiff += Math.PI * 2;
+            p1.angle += levelDiff * 0.025;
+          }
+        }
+
+        if (keys[c.p1Fire] || fireBtnUI.active) fireGun(p1);
+        if (keys[c.p1Bomb]) dropBomb(p1);
       }
 
       const p2 = planes[1];
       if (p2.isAI) {
         updateAI(p2, p1);
       } else if (p2.hp > 0) {
-        if (keys['ArrowUp']) p2.speed = Math.min(p2.maxSpeed, p2.speed + 0.06);
-        if (keys['ArrowDown']) p2.speed = Math.max(0, p2.speed - 0.06);
-        if (p2.speed > 2.4) {
-          if (keys['ArrowLeft']) p2.angle -= p2.turnRate;
-          if (keys['ArrowRight']) p2.angle += p2.turnRate;
+        if (keys[c.p2ThrottleUp]) p2.speed = Math.min(p2.maxSpeed, p2.speed + 0.045);
+        if (keys[c.p2ThrottleDown]) p2.speed = Math.max(0, p2.speed - 0.045);
+        if (p2.speed > 1.5) {
+          if (keys[c.p2PitchUp]) p2.angle -= p2.turnRate;
+          if (keys[c.p2PitchDown]) p2.angle += p2.turnRate;
         }
-        if (keys['Enter']) fireGun(p2);
-        if (keys['ShiftRight'] || keys['ShiftLeft']) dropBomb(p2);
+        if (keys[c.p2Fire]) fireGun(p2);
+        if (keys[c.p2Bomb]) dropBomb(p2);
       }
     }
 
@@ -539,77 +761,111 @@
         if (p.hp <= 0) return;
         if (p.cooldown > 0) p.cooldown--;
         if (p.bombCooldown > 0) p.bombCooldown--;
-        p.propAngle += p.speed * 0.45;
+        p.propAngle += p.speed * 0.55;
 
-        const lift = p.speed > 2.4 ? 0 : 1.4;
+        // Forgiving low-speed lift
+        const lift = p.speed > 1.5 ? 0 : 1.1;
         p.x += Math.cos(p.angle) * p.speed;
         p.y += Math.sin(p.angle) * p.speed + lift;
 
-        if (p.x < 30) { p.x = 30; p.angle = 0; }
-        if (p.x > WORLD_WIDTH - 30) { p.x = WORLD_WIDTH - 30; p.angle = Math.PI; }
-        if (p.y < 25) { p.y = 25; p.angle = Math.max(0.1, p.angle); }
+        if (p.x < 40) { p.x = 40; p.angle = 0; }
+        if (p.x > WORLD_WIDTH - 40) { p.x = WORLD_WIDTH - 40; p.angle = Math.PI; }
+        if (p.y < 60) { p.y = 60; p.angle = Math.max(0.05, p.angle); }
 
-        if (p.y >= GROUND_Y - 12) {
-          p.y = GROUND_Y - 12;
+        // Forgiving Ground & Runway Touchdown
+        if (p.y >= GROUND_Y - 14) {
+          p.y = GROUND_Y - 14;
           const sinA = Math.sin(p.angle);
-          if (sinA > 0.45 && p.speed > 3) {
+          if (sinA > 0.65 && p.speed > 2.8) {
             p.hp = 0;
-            spawnExplosion(p.x, p.y, 35);
+            spawnExplosion(p.x, p.y, 40);
           } else {
             p.angle = Math.cos(p.angle) >= 0 ? 0 : Math.PI;
-            if ((p.id === 1 && p.x < 350) || (p.id === 2 && p.x > 3250)) {
+            if ((p.id === 1 && p.x < 450) || (p.id === 2 && p.x > 4650)) {
               p.bombs = p.maxBombs;
-              p.hp = Math.min(p.maxHp, p.hp + 0.3);
+              p.hp = Math.min(p.maxHp, p.hp + 0.4);
             }
           }
         }
       });
 
-      for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
+      // Smooth Zoomed-Out Tracking Camera Following Player 1 (X and Y)
+      const viewW = canvas.width / CAMERA_ZOOM;
+      const viewH = canvas.height / CAMERA_ZOOM;
+      const lookAheadX = Math.cos(planes[0].angle) * 140;
+      const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - viewW, planes[0].x + lookAheadX - viewW * 0.45));
+      const targetCamY = Math.max(0, Math.min(GROUND_Y + 90 - viewH, planes[0].y - viewH * 0.52));
+
+      camX += (targetCamX - camX) * 0.08;
+      camY += (targetCamY - camY) * 0.08;
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const b = projectiles[i];
+
+        if (b.homing) {
+          const target = planes.find(pl => pl.id !== b.owner && pl.hp > 0);
+          if (target) {
+            const desiredAngle = Math.atan2(target.y - b.y, target.x - b.x);
+            let diff = desiredAngle - b.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            b.angle += Math.sign(diff) * Math.min(Math.abs(diff), 0.065);
+            b.vx = Math.cos(b.angle) * b.speed;
+            b.vy = Math.sin(b.angle) * b.speed;
+          }
+          if (b.life % 2 === 0) {
+            particles.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 18, shade: '#333333', size: 3 });
+          }
+        } else if (b.isRocket && b.life % 2 === 0) {
+          particles.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 14, shade: '#555555', size: 2.5 });
+        }
+
         b.x += b.vx; b.y += b.vy; b.life--;
         let hit = false;
 
         planes.forEach(p => {
-          if (p.id !== b.owner && p.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y) < 22) {
+          const hitRadius = b.homing ? 30 : 24;
+          if (p.id !== b.owner && p.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y) < hitRadius) {
             p.hp -= b.damage;
             hit = true;
-            spawnExplosion(b.x, b.y, 6, '#fbd38d');
+            spawnExplosion(b.x, b.y, b.isRocket ? 24 : 7);
             if (p.hp <= 0) {
-              spawnExplosion(p.x, p.y, 40);
-              if (b.owner === 1) addCredits(100);
+              spawnExplosion(p.x, p.y, 45);
+              if (b.owner === 1) addCredits(150);
             }
           }
         });
 
         buildings.forEach(bld => {
           if (bld.hp > 0 && b.x > bld.x && b.x < bld.x + bld.w && b.y > GROUND_Y - bld.h) {
-            bld.hp -= b.damage * 0.6;
+            bld.hp -= b.damage * 0.75;
             hit = true;
-            spawnExplosion(b.x, b.y, 4, '#a0aec0');
+            spawnExplosion(b.x, b.y, b.isRocket ? 18 : 5);
             if (bld.hp <= 0 && b.owner === 1 && bld.reward > 0) addCredits(bld.reward);
           }
         });
 
-        if (hit || b.life <= 0 || b.y >= GROUND_Y) bullets.splice(i, 1);
+        if (hit || b.life <= 0 || b.y >= GROUND_Y) projectiles.splice(i, 1);
       }
 
+      // Bombs
       for (let i = bombs.length - 1; i >= 0; i--) {
         const bm = bombs[i];
-        bm.x += bm.vx; bm.vy += 0.18; bm.y += bm.vy;
+        bm.x += bm.vx; bm.vy += 0.14; bm.y += bm.vy;
 
         if (bm.y >= GROUND_Y) {
-          spawnExplosion(bm.x, GROUND_Y, 28, '#f56565');
+          spawnExplosion(bm.x, GROUND_Y, 32);
           buildings.forEach(bld => {
-            if (bld.hp > 0 && Math.abs((bld.x + bld.w / 2) - bm.x) < 75) {
-              bld.hp -= 65;
+            if (bld.hp > 0 && Math.abs((bld.x + bld.w / 2) - bm.x) < 90) {
+              bld.hp -= 80;
               if (bld.hp <= 0 && bm.owner === 1 && bld.reward > 0) addCredits(bld.reward);
             }
           });
           planes.forEach(p => {
-            if (p.hp > 0 && Math.hypot(p.x - bm.x, p.y - GROUND_Y) < 70) {
-              p.hp -= 60;
-              if (p.hp <= 0 && bm.owner === 1 && p.id !== 1) addCredits(100);
+            if (p.hp > 0 && Math.hypot(p.x - bm.x, p.y - GROUND_Y) < 85) {
+              p.hp -= 75;
+              if (p.hp <= 0 && bm.owner === 1 && p.id !== 1) addCredits(150);
             }
           });
           bombs.splice(i, 1);
@@ -623,60 +879,80 @@
       }
 
       const p1 = planes[0], p2 = planes[1];
-      p1Stats.textContent = `P1: HP ${Math.max(0, Math.round(p1.hp))}/${p1.maxHp} | Throttle ${Math.round(throttleUI.value * 100)}% | Bombs ${p1.bombs}`;
-      p2Stats.textContent = `${p2.isAI ? 'AI' : 'P2'}: HP ${Math.max(0, Math.round(p2.hp))} | Spd ${Math.round(p2.speed * 55)} km/h`;
+      p1Stats.textContent = `ALLIED: HP ${Math.max(0, Math.round(p1.hp))}/${p1.maxHp} | THR ${Math.round(throttleUI.value * 100)}% | BOMBS ${p1.bombs}`;
+      p2Stats.textContent = `${p2.isAI ? 'LUFTWAFFE' : 'P2'}: HP ${Math.max(0, Math.round(p2.hp))} | SPD ${Math.round(p2.speed * 80)} km/h`;
 
       if (p1.hp <= 0 || p2.hp <= 0) {
         const p1Won = p1.hp > 0;
         gameRunning = false;
-        if (p1Won) addCredits(50); // Match Victory Bonus
+        if (p1Won) addCredits(100);
+        else addCredits(35);
         setTimeout(() => {
-          renderHangar();
+          switchTab('planes');
           menu.style.display = 'block';
-          menu.querySelector('h1').textContent = p1Won ? 'VICTORY! (+50 CR BONUS)' : 'SHOT DOWN! (+20 CR SALVAGE)';
-          if (!p1Won) { addCredits(20); renderHangar(); }
+          menu.querySelector('h1').textContent = p1Won ? 'VICTORY! (+100 CR BOUNTY)' : 'AIRCRAFT LOST (+35 CR SALVAGE)';
         }, 1200);
       }
     }
 
-    function drawPlane(p) {
+    function drawPlane(p, isAllied) {
       if (p.hp <= 0) return;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
       if (Math.cos(p.angle) < 0) ctx.scale(1, -1);
 
-      ctx.fillStyle = p.color;
+      // High-Contrast Black Silhouette on White Sky
+      ctx.fillStyle = isAllied ? '#111111' : '#333333';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.5;
+
       ctx.beginPath();
-      ctx.moveTo(24, 0);
-      ctx.lineTo(6, -6);
-      ctx.lineTo(-22, -4);
-      ctx.lineTo(-26, -12);
-      ctx.lineTo(-28, 2);
-      ctx.lineTo(8, 6);
+      if (p.isJet) {
+        ctx.moveTo(30, 0);
+        ctx.lineTo(10, -5);
+        ctx.lineTo(-26, -4);
+        ctx.lineTo(-30, -15);
+        ctx.lineTo(-32, 3);
+        ctx.lineTo(8, 6);
+      } else {
+        ctx.moveTo(26, 0);
+        ctx.lineTo(6, -6);
+        ctx.lineTo(-24, -4);
+        ctx.lineTo(-28, -13);
+        ctx.lineTo(-30, 2);
+        ctx.lineTo(8, 6);
+      }
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = '#bee3f8';
+      // White Cockpit Glass & Emblem Contrast
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.ellipse(2, -5, 7, 3.5, 0, Math.PI, 0);
       ctx.fill();
 
-      // Jet flame vs Propeller
-      if (p.specId === 'jet' && p.speed > 2) {
-        ctx.fillStyle = '#f6ad55';
+      ctx.fillStyle = isAllied ? '#ffffff' : '#999999';
+      ctx.beginPath();
+      ctx.arc(-12, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jet Exhaust vs Spinning Propeller
+      if (p.isJet && p.speed > 1.2) {
+        ctx.fillStyle = '#000000';
         ctx.beginPath();
-        ctx.moveTo(-28, -2);
-        ctx.lineTo(-38 - Math.random() * 8, 0);
-        ctx.lineTo(-28, 2);
+        ctx.moveTo(-32, -2);
+        ctx.lineTo(-48 - Math.random() * 12, 0);
+        ctx.lineTo(-32, 2);
         ctx.fill();
-      } else {
-        ctx.strokeStyle = '#cbd5e0';
-        ctx.lineWidth = 2;
-        const propH = Math.sin(p.propAngle) * 11;
+      } else if (!p.isJet) {
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2.5;
+        const propH = Math.sin(p.propAngle) * 12;
         ctx.beginPath();
-        ctx.moveTo(25, -propH);
-        ctx.lineTo(25, propH);
+        ctx.moveTo(27, -propH);
+        ctx.lineTo(27, propH);
         ctx.stroke();
       }
 
@@ -684,18 +960,19 @@
     }
 
     function drawMinimap() {
-      const mw = 240, mh = 36;
+      const mw = 260, mh = 36;
       const mx = (canvas.width - mw) / 2, my = 12;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.fillRect(mx, my, mw, mh);
-      ctx.strokeStyle = '#718096';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(mx, my, mw, mh);
 
-      planes.forEach(p => {
+      planes.forEach((p, idx) => {
         if (p.hp <= 0) return;
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = idx === 0 ? '#000000' : '#666666';
         const px = mx + (p.x / WORLD_WIDTH) * mw;
-        const py = my + (p.y / canvas.height) * mh;
+        const py = my + (p.y / GROUND_Y) * (mh - 4);
         ctx.beginPath();
         ctx.arc(px, py, 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -703,68 +980,68 @@
     }
 
     function drawCockpitControls() {
+      if (!saveData.controls.showVirtualStick) return;
+
       // Throttle Quadrant
-      ctx.fillStyle = 'rgba(20, 24, 31, 0.78)';
-      ctx.strokeStyle = '#4a5568';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(throttleUI.x - 16, throttleUI.y - 24, throttleUI.w + 32, throttleUI.h + 44, 8);
+      ctx.roundRect(throttleUI.x - 16, throttleUI.y - 24, throttleUI.w + 32, throttleUI.h + 44, 4);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#111';
-      ctx.fillRect(throttleUI.x + throttleUI.w / 2 - 4, throttleUI.y, 8, throttleUI.h);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(throttleUI.x + throttleUI.w / 2 - 3, throttleUI.y, 6, throttleUI.h);
 
       const knobY = throttleUI.y + throttleUI.h * (1 - throttleUI.value);
-      ctx.fillStyle = throttleUI.value >= 0.35 ? '#f6ad55' : '#cbd5e0';
-      ctx.beginPath();
-      ctx.roundRect(throttleUI.x - 6, knobY - 9, throttleUI.w + 12, 18, 4);
-      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(throttleUI.x - 6, knobY - 8, throttleUI.w + 12, 16);
 
-      ctx.fillStyle = '#a0aec0';
-      ctx.font = 'bold 10px sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px Courier New';
       ctx.textAlign = 'center';
       ctx.fillText('THROTTLE', throttleUI.x + throttleUI.w / 2, throttleUI.y - 10);
       ctx.fillText(`${Math.round(throttleUI.value * 100)}%`, throttleUI.x + throttleUI.w / 2, throttleUI.y + throttleUI.h + 14);
 
-      // Flight Joystick
-      ctx.fillStyle = 'rgba(20, 24, 31, 0.78)';
-      ctx.strokeStyle = '#4a5568';
+      // Flight Stick
+      ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
+      ctx.strokeStyle = '#000';
       ctx.beginPath();
       ctx.arc(stickUI.cx, stickUI.cy, stickUI.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = '#718096';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#777';
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(stickUI.cx, stickUI.cy);
       ctx.lineTo(stickUI.knobX, stickUI.knobY);
       ctx.stroke();
 
-      ctx.fillStyle = '#3182ce';
-      ctx.strokeStyle = '#bee3f8';
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#000';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(stickUI.knobX, stickUI.knobY, 18, 0, Math.PI * 2);
+      ctx.arc(stickUI.knobX, stickUI.knobY, 17, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#a0aec0';
-      ctx.fillText('PITCH STICK', stickUI.cx, stickUI.cy + stickUI.r + 14);
+      ctx.fillStyle = '#fff';
+      ctx.fillText('STEER STICK', stickUI.cx, stickUI.cy + stickUI.r + 14);
 
-      // Fire & Bomb Buttons
-      ctx.fillStyle = fireBtnUI.active ? '#c53030' : 'rgba(197, 48, 48, 0.75)';
-      ctx.strokeStyle = '#feb2b2';
+      // Fire & Bomb Triggers
+      ctx.fillStyle = fireBtnUI.active ? '#ffffff' : 'rgba(25, 25, 25, 0.85)';
+      ctx.strokeStyle = '#000';
       ctx.beginPath();
       ctx.arc(fireBtnUI.cx, fireBtnUI.cy, fireBtnUI.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.fillText('FIRE', fireBtnUI.cx, fireBtnUI.cy + 4);
+      ctx.fillStyle = fireBtnUI.active ? '#000' : '#fff';
+      ctx.fillText(planes[0].gun.homing ? 'MISSILE' : 'FIRE', fireBtnUI.cx, fireBtnUI.cy + 4);
 
-      ctx.fillStyle = planes[0].bombs > 0 ? 'rgba(214, 158, 46, 0.8)' : 'rgba(74, 85, 104, 0.6)';
-      ctx.strokeStyle = '#fefcbf';
+      ctx.fillStyle = planes[0].bombs > 0 ? 'rgba(45, 45, 45, 0.85)' : 'rgba(20, 20, 20, 0.5)';
+      ctx.strokeStyle = '#000';
       ctx.beginPath();
       ctx.arc(bombBtnUI.cx, bombBtnUI.cy, bombBtnUI.r, 0, Math.PI * 2);
       ctx.fill();
@@ -774,76 +1051,107 @@
     }
 
     function draw() {
-      const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      sky.addColorStop(0, '#1a365d');
-      sky.addColorStop(0.6, '#4299e1');
-      sky.addColorStop(1, '#bee3f8');
+      // Crisp White / Pale Newsprint Sky
+      const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      sky.addColorStop(0, '#ffffff');
+      sky.addColorStop(0.75, '#f2f2f2');
+      sky.addColorStop(1, '#e2e2e2');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const camX = planes.length ? Math.max(0, Math.min(WORLD_WIDTH - canvas.width, planes[0].x - canvas.width * 0.35)) : 0;
-
+      // Zoomed-Out World Space Transform
       ctx.save();
-      ctx.translate(-camX, 0);
+      ctx.scale(CAMERA_ZOOM, CAMERA_ZOOM);
+      ctx.translate(-camX, -camY);
 
+      // Distant Gray Secondary Peaks (Parallax)
+      mountains.forEach((m, i) => {
+        ctx.fillStyle = '#888888';
+        ctx.beginPath();
+        ctx.moveTo(m.x + 180 - camX * 0.15, GROUND_Y);
+        ctx.lineTo(m.x + 180 + m.w * 0.4 - camX * 0.15, GROUND_Y - m.h * 0.75);
+        ctx.lineTo(m.x + 180 + m.w * 0.8 - camX * 0.15, GROUND_Y);
+        ctx.fill();
+      });
+
+      // Stark Black Foreground Mountains against the White Sky
       mountains.forEach(m => {
-        ctx.fillStyle = '#4a5568';
+        ctx.fillStyle = '#0a0a0a';
         ctx.beginPath();
         ctx.moveTo(m.x, GROUND_Y);
         ctx.lineTo(m.x + m.w / 2, GROUND_Y - m.h);
         ctx.lineTo(m.x + m.w, GROUND_Y);
-        ctx.fill();
-        ctx.fillStyle = '#edf2f7';
-        ctx.beginPath();
-        ctx.moveTo(m.x + m.w / 2, GROUND_Y - m.h);
-        ctx.lineTo(m.x + m.w * 0.38, GROUND_Y - m.h * 0.72);
-        ctx.lineTo(m.x + m.w * 0.62, GROUND_Y - m.h * 0.72);
+        ctx.closePath();
         ctx.fill();
       });
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      // Light Gray Drifting Clouds
+      ctx.fillStyle = 'rgba(180, 180, 180, 0.45)';
       clouds.forEach(c => {
         ctx.beginPath();
-        ctx.arc(c.x, c.y, 22 * c.scale, 0, Math.PI * 2);
-        ctx.arc(c.x + 20 * c.scale, c.y - 5 * c.scale, 26 * c.scale, 0, Math.PI * 2);
-        ctx.arc(c.x + 42 * c.scale, c.y, 20 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x, c.y, 26 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x + 24 * c.scale, c.y - 6 * c.scale, 30 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x + 48 * c.scale, c.y, 24 * c.scale, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      ctx.fillStyle = '#2f855a';
-      ctx.fillRect(0, GROUND_Y, WORLD_WIDTH, canvas.height - GROUND_Y);
-      ctx.fillStyle = '#276749';
-      ctx.fillRect(0, GROUND_Y + 12, WORLD_WIDTH, canvas.height - GROUND_Y);
+      // Solid Black Ground Terrain & Runways
+      ctx.fillStyle = '#050505';
+      ctx.fillRect(0, GROUND_Y, WORLD_WIDTH, 300);
 
-      ctx.fillStyle = '#2d3748';
-      ctx.fillRect(40, GROUND_Y, 310, 8);
-      ctx.fillRect(3250, GROUND_Y, 310, 8);
+      // White Runway Markings
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(50, GROUND_Y, 400, 5);
+      ctx.fillRect(4650, GROUND_Y, 400, 5);
 
+      // Buildings & Bunkers
       buildings.forEach(b => {
         if (b.hp <= 0) return;
-        ctx.fillStyle = b.team === 1 ? '#2b6cb0' : (b.team === 2 ? '#c53030' : '#718096');
+        ctx.fillStyle = b.team === 1 ? '#222222' : (b.team === 2 ? '#000000' : '#3a3a3a');
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
         ctx.fillRect(b.x, GROUND_Y - b.h, b.w, b.h);
-        ctx.fillStyle = '#fefcbf';
-        for (let wy = GROUND_Y - b.h + 10; wy < GROUND_Y - 10; wy += 16) {
-          ctx.fillRect(b.x + 8, wy, 6, 8);
-          if (b.w > 40) ctx.fillRect(b.x + b.w - 14, wy, 6, 8);
-        }
+        ctx.strokeRect(b.x, GROUND_Y - b.h, b.w, b.h);
       });
 
-      planes.forEach(drawPlane);
+      // Planes
+      if (planes.length) {
+        drawPlane(planes[0], true);
+        drawPlane(planes[1], false);
+      }
 
-      ctx.fillStyle = '#faf089';
-      bullets.forEach(b => ctx.fillRect(b.x - 3, b.y - 1.5, 6, 3));
-      ctx.fillStyle = '#1a202c';
+      // Projectiles (Dark Tracers, Rockets, Homing Missiles against White Sky)
+      projectiles.forEach(b => {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+        if (b.homing) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(-10, -3, 20, 6);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-4, -1.5, 6, 3);
+        } else if (b.isRocket) {
+          ctx.fillStyle = '#111111';
+          ctx.fillRect(-7, -2.5, 14, 5);
+        } else {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(-5, -1.5, 10, 3);
+        }
+        ctx.restore();
+      });
+
+      // Bombs
+      ctx.fillStyle = '#000000';
       bombs.forEach(bm => {
         ctx.beginPath();
-        ctx.ellipse(bm.x, bm.y, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(bm.x, bm.y, 7, 4, 0, 0, Math.PI * 2);
         ctx.fill();
       });
 
+      // Smoke & Explosion Particles
       particles.forEach(pt => {
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(pt.x, pt.y, 4, 4);
+        ctx.fillStyle = pt.shade;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
       });
 
       ctx.restore();
@@ -853,7 +1161,7 @@
     }
 
     initMap();
-    renderHangar();
+    switchTab('planes');
     function loop() {
       update();
       draw();
